@@ -1,0 +1,32 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.10.35013.160
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PotatoVN.PlayReport.Plugin", "PotatoVN.PlayReport.Plugin.csproj", "{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GalgameManager.WinApp.Base", "PotatoVN\GalgameManager.WinApp.Base\GalgameManager.WinApp.Base.csproj", "{B73E0E2A-7652-41EA-9E3A-6A8C5F84336A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x86 = Debug|x86
+		Debug|x64 = Debug|x64
+		Debug|ARM64 = Debug|ARM64
+		Release|x86 = Release|x86
+		Release|x64 = Release|x64
+		Release|ARM64 = Release|ARM64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Debug|x86.Build.0 = Debug|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Debug|x64.Build.0 = Debug|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Release|x86.ActiveCfg = Release|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Release|x86.Build.0 = Release|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Release|x64.ActiveCfg = Release|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Release|x64.Build.0 = Release|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{8F6B4E2A-9C31-4D7E-B5A2-3E81C4F907D6}.Release|ARM64.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

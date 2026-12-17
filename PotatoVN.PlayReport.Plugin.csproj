@@ -1,0 +1,185 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <_UseSubmoduleHost Condition="Exists('$(MSBuildThisFileDirectory)PotatoVN\GalgameManager.WinApp.Base\GalgameManager.WinApp.Base.csproj')">true</_UseSubmoduleHost>
+    <_UseSubmoduleHost Condition="'$(_UseSubmoduleHost)' == ''">false</_UseSubmoduleHost>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework Condition="'$(_UseSubmoduleHost)' == 'true'">net8.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion Condition="'$(_UseSubmoduleHost)' == 'true'">10.0.17763.0</TargetPlatformMinVersion>
+    <RuntimeIdentifiers Condition="'$(_UseSubmoduleHost)' == 'true'">win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI Condition="'$(_UseSubmoduleHost)' == 'true'">true</UseWinUI>
+
+    <TargetFramework Condition="'$(_UseSubmoduleHost)' != 'true'">net8.0</TargetFramework>
+    <PlatformTarget Condition="'$(_UseSubmoduleHost)' != 'true'">x64</PlatformTarget>
+
+    <PluginId Condition="'$(PluginId)' == ''">8f6b4e2a-9c31-4d7e-b5a2-3e81c4f907d6</PluginId>
+    <AssemblyName>A$(PluginId)</AssemblyName>
+    <RootNamespace>PotatoVN.PlayReport</RootNamespace>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <EnableCoreFrameworkTracking>false</EnableCoreFrameworkTracking>
+    <GenerateDependencyFile>true</GenerateDependencyFile>
+    <NoWarn>MSB3277;CS8618;MVVMTK0045</NoWarn>
+
+    <EnableNamespaceStamping Condition="'$(EnableNamespaceStamping)' == ''">true</EnableNamespaceStamping>
+    <PluginNamespaceToStamp>PotatoVN.PlayReport</PluginNamespaceToStamp>
+  </PropertyGroup>
+
+  <!-- Primary Mode: Official PotatoVN Submodule + NuGet WindowsAppSDK (GitHub Actions / Clean Clone / Vibe Coding) -->
+  <ItemGroup Condition="'$(_UseSubmoduleHost)' == 'true'">
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.1.3">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <ProjectReference Include="PotatoVN\GalgameManager.WinApp.Base\GalgameManager.WinApp.Base.csproj">
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+
+  <!-- Fallback Mode: Local Installed PotatoVN Host Assemblies (when submodule is not checked out) -->
+  <ItemGroup Condition="'$(_UseSubmoduleHost)' != 'true' and '$(PotatoVnInstallDir)' != ''">
+    <Reference Include="GalgameManager.WinApp.Base">
+      <HintPath>$(PotatoVnInstallDir)\GalgameManager.WinApp.Base.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="CommunityToolkit.Mvvm">
+      <HintPath>$(PotatoVnInstallDir)\CommunityToolkit.Mvvm.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.WinUI">
+      <HintPath>$(PotatoVnInstallDir)\Microsoft.WinUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.Core.Projection">
+      <HintPath>$(PotatoVnInstallDir)\Microsoft.Web.WebView2.Core.Projection.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.InteractiveExperiences.Projection">
+      <HintPath>$(PotatoVnInstallDir)\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Windows.SDK.NET">
+      <HintPath>$(PotatoVnInstallDir)\Microsoft.Windows.SDK.NET.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="WinRT.Runtime">
+      <HintPath>$(PotatoVnInstallDir)\WinRT.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
+    <EmbeddedResource Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
+    <PRIResource Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
+    <None Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
+    <Page Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
+    <Content Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Official PotatoVN Plugin Namespace Isolation Stamping -->
+  <UsingTask TaskName="StampPluginNamespaceItems" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <SourceFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <ProjectDirectory ParameterType="System.String" Required="true" />
+      <DestinationDirectory ParameterType="System.String" Required="true" />
+      <OldNamespace ParameterType="System.String" Required="true" />
+      <NewNamespace ParameterType="System.String" Required="true" />
+      <StampedFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="Microsoft.Build.Framework" />
+      <Using Namespace="Microsoft.Build.Utilities" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+var stampedFiles = new List<ITaskItem>();
+var projectRoot = Path.GetFullPath(ProjectDirectory);
+if (!projectRoot.EndsWith(Path.DirectorySeparatorChar.ToString()) && !projectRoot.EndsWith(Path.AltDirectorySeparatorChar.ToString()))
+{
+    projectRoot += Path.DirectorySeparatorChar;
+}
+
+var destinationRoot = Path.GetFullPath(DestinationDirectory);
+foreach (var sourceFile in SourceFiles)
+{
+    var sourcePath = sourceFile.GetMetadata("FullPath");
+    if (string.IsNullOrWhiteSpace(sourcePath))
+    {
+        sourcePath = sourceFile.ItemSpec;
+    }
+
+    sourcePath = Path.GetFullPath(sourcePath);
+    if (!sourcePath.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase))
+    {
+        continue;
+    }
+
+    var relativePath = sourcePath.Substring(projectRoot.Length);
+    var destinationPath = Path.Combine(destinationRoot, relativePath);
+    var destinationParent = Path.GetDirectoryName(destinationPath);
+    if (!string.IsNullOrEmpty(destinationParent))
+    {
+        Directory.CreateDirectory(destinationParent);
+    }
+
+    var content = File.ReadAllText(sourcePath);
+    content = content.Replace(OldNamespace, NewNamespace);
+    File.WriteAllText(destinationPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+    var stampedFile = new TaskItem(destinationPath);
+    sourceFile.CopyMetadataTo(stampedFile);
+    stampedFile.SetMetadata("OriginalIdentity", sourceFile.ItemSpec);
+    stampedFile.SetMetadata("OriginalRelativePath", relativePath);
+    stampedFile.SetMetadata("Link", relativePath);
+    stampedFiles.Add(stampedFile);
+}
+
+StampedFiles = stampedFiles.ToArray();
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="_StampPluginNamespace"
+          BeforeTargets="MarkupCompilePass1;CoreCompile;CheckForDuplicatePageItems;AddProcessedXamlFilesToCopyLocal;AddXamlFilesToNugetPackage"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(EnableNamespaceStamping)' == 'true'">
+    <PropertyGroup>
+      <_PluginStampedNamespace>$(PluginNamespaceToStamp).Stamped_$([System.Guid]::NewGuid().ToString("N"))</_PluginStampedNamespace>
+      <_PluginStampRoot>$(IntermediateOutputPath)Stamped\</_PluginStampRoot>
+      <RootNamespace>$(_PluginStampedNamespace)</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_PluginStampCompile Include="@(Compile)" Condition="'%(Compile.Extension)' == '.cs'" />
+    </ItemGroup>
+
+    <RemoveDir Directories="$(_PluginStampRoot)" />
+
+    <StampPluginNamespaceItems SourceFiles="@(_PluginStampCompile)"
+                               ProjectDirectory="$(MSBuildProjectDirectory)\"
+                               DestinationDirectory="$(_PluginStampRoot)"
+                               OldNamespace="$(PluginNamespaceToStamp)"
+                               NewNamespace="$(_PluginStampedNamespace)">
+      <Output TaskParameter="StampedFiles" ItemName="_PluginStampedFiles" />
+    </StampPluginNamespaceItems>
+
+    <ItemGroup>
+      <Compile Remove="@(_PluginStampCompile)" />
+      <Compile Include="@(_PluginStampedFiles)" Condition="'%(_PluginStampedFiles.Extension)' == '.cs'" />
+    </ItemGroup>
+  </Target>
+
+</Project>
