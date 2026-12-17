@@ -18,7 +18,7 @@ namespace PotatoVN.PlayReport;
 
 public sealed class Plugin : IPlugin, IPluginSetting
 {
-    public static readonly Guid PluginId = new("8f6b4e2a-9c31-4d7e-b5a2-3e81c4f907d6");
+    public static readonly Guid PluginId = new("dd9f9059-c2a6-46b2-ae96-d934801a4393");
     public const string SidebarButtonId = "potatovn-play-report-v1";
     public const string PluginDisplayName = "游玩报告";
 
