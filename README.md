@@ -23,15 +23,11 @@
 
 > 示例图基于公开全年龄作品封面与合成数据生成，不含任何个人游玩记录。
 
-![年度年鉴总览](docs/images/annual-overview-dark.png)
-![年度海报墙与排行](docs/images/annual-posters-dark.png)
-![月度报告视图](docs/images/monthly-report-dark.png)
-
-| 自然周报（深色） | 自然周报（浅色） |
+| 自然周报（深色主题） | 自然周报（浅色主题） |
 | :---: | :---: |
 | ![周报深色](docs/images/weekly-brief-dark.png) | ![周报浅色](docs/images/weekly-brief-light.png) |
 
-| 年度年鉴导出长图 | 月度报告导出长图 |
+| 年度年鉴（完整长图） | 月度报告（完整长图） |
 | :---: | :---: |
 | ![年度导出长图](docs/images/exported-annual-poster.png) | ![月度导出长图](docs/images/exported-monthly-poster.png) |
 
