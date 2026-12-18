@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="dark" data-cal-scheme="a">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,6 +12,10 @@
         if (t === 'light' || t === 'dark') {
           document.documentElement.setAttribute('data-theme', t);
         }
+        var cs = params.get('calScheme');
+        if (cs === 'a' || cs === 'b') {
+          document.documentElement.setAttribute('data-cal-scheme', cs);
+        }
       } catch (_) {}
     })();
   </script>
@@ -23,7 +27,7 @@
     <header class="topbar">
       <div class="topbar-title-group">
         <div class="eyebrow-row">
-          <span class="eyebrow-badge" id="modeEyebrow">MONTHLY ALMANAC</span>
+          <span class="eyebrow-badge" id="modeEyebrow">WEEKLY BRIEF · 自然周报</span>
           <span class="period-sub" id="periodSubtitle">正在读取本地游玩记录…</span>
         </div>
         <div class="title-row">
@@ -36,19 +40,24 @@
         <div class="control-row-primary">
           <!-- Segmented Switcher: 周报 / 月报 / 年报 -->
           <div class="segmented" role="tablist" aria-label="报告周期维度">
-            <button type="button" class="seg-btn" data-mode="week" role="tab" aria-selected="false">周报</button>
-            <button type="button" class="seg-btn is-active" data-mode="month" role="tab" aria-selected="true">月报</button>
+            <button type="button" class="seg-btn is-active" data-mode="week" role="tab" aria-selected="true">周报</button>
+            <button type="button" class="seg-btn" data-mode="month" role="tab" aria-selected="false">月报</button>
             <button type="button" class="seg-btn" data-mode="year" role="tab" aria-selected="false">年报</button>
           </div>
 
           <!-- Period Navigator -->
-          <div class="period-nav">
+          <div class="period-nav" id="periodNav">
             <button type="button" class="icon-btn" id="btnPrev" title="上一周期" aria-label="上一周期">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10 3.5L5.5 8L10 12.5" />
               </svg>
             </button>
-            <span class="period-nav-label" id="navAnchorLabel">—</span>
+            <button type="button" class="period-nav-label period-nav-trigger" id="navAnchorLabel" aria-haspopup="dialog" aria-expanded="false" title="点击快速跳转日期或周期">
+              <span class="period-nav-text" id="navAnchorText">—</span>
+              <svg class="period-nav-caret" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4.5L6 7.5L9 4.5" />
+              </svg>
+            </button>
             <button type="button" class="icon-btn" id="btnNext" title="下一周期" aria-label="下一周期">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M6 3.5L10.5 8L6 12.5" />
@@ -56,7 +65,13 @@
             </button>
           </div>
 
-          <button type="button" class="ghost-btn" id="btnCurrent" title="回到当前自然周期">当期</button>
+          <button type="button" class="icon-btn" id="btnCurrent" title="回到当期" aria-label="回到当期">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="2.2" />
+              <path d="M5.25 1.75v2.4M10.75 1.75v2.4M2.5 6.5h11" />
+              <circle cx="8" cy="10" r="1.35" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
 
           <button type="button" class="icon-btn" id="btnRefresh" title="重新同步游戏库数据" aria-label="刷新数据">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
@@ -140,6 +155,9 @@
 
   <!-- Floating Glassmorphic Hover Tooltip -->
   <div class="chart-tooltip" id="chartTooltip" hidden></div>
+
+  <!-- Period Quick-Jump Calendar / Month / Year Popover -->
+  <div class="period-picker-popover" id="periodPicker" role="dialog" aria-label="快速选择周期" hidden></div>
 
   <script src="./poster-export.js"></script>
   <script src="./app.js"></script>

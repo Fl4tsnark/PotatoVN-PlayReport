@@ -24,17 +24,29 @@
         upBg: 'rgba(31, 143, 99, 0.12)',
         downFg: '#B86F24',
         downBg: 'rgba(184, 111, 36, 0.12)',
-        palette: ['#4A74EA', '#7D64D6', '#389F88', '#CF8C40', '#C65F7A', '#8B94A6'],
-        entityPalette: ['#4A74EA', '#7D64D6', '#389F88', '#CF8C40', '#C65F7A', '#3B8EC2', '#CC6F52', '#6A9D54'],
+        palette: ['#CC7419', '#188C73', '#C4486A', '#7352CC', '#548C34', '#646F84'],
+        entityPalette: ['#CC7419', '#188C73', '#C4486A', '#7352CC', '#548C34', '#2C88BF', '#CC6F52', '#6A9D54'],
         statusColors: {
           played: '#1F8F63',
-          playing: '#4A74EA',
+          playing: '#436EE8',
           shelved: '#CF8C40',
           abandoned: '#C65F7A',
           want: '#7D64D6',
           none: '#8B94A6'
         },
         heat: ['rgba(15,23,42,0.055)', 'rgba(67,110,232,0.22)', 'rgba(67,110,232,0.42)', 'rgba(67,110,232,0.68)', '#3C66E0'],
+        goldBorder: 'rgba(184, 130, 46, 0.38)',
+        calTheme: {
+          fills: ['#FAFBFD', '#F0F4FC', '#E2EBFA', '#CFE0FA', '#BAD3F8'],
+          borders: ['rgba(15,23,42,0.075)', 'rgba(67,110,232,0.14)', 'rgba(67,110,232,0.22)', 'rgba(67,110,232,0.31)', 'rgba(67,110,232,0.42)'],
+          texts: ['#949DAD', '#1E2534', '#182135', '#132042', '#0F1D44'],
+          futureBorder: 'rgba(15,23,42,0.18)',
+          futureText: 'rgba(20,23,31,0.33)',
+          todayBorder: 'rgba(58,100,224,0.72)',
+          pipBg: 'rgba(255,255,255,0.76)',
+          pipBorder: 'rgba(67,110,232,0.12)',
+          wdWeekend: 'rgba(67,110,232,0.72)'
+        },
         glowAlpha: 0.13
       };
     }
@@ -57,8 +69,8 @@
       upBg: 'rgba(88, 196, 150, 0.14)',
       downFg: '#E09F5A',
       downBg: 'rgba(224, 159, 90, 0.14)',
-      palette: ['#638FFF', '#937CE8', '#4EB59E', '#DB9D57', '#D4748D', '#5E6678'],
-      entityPalette: ['#638FFF', '#937CE8', '#4EB59E', '#DB9D57', '#D4748D', '#56A8D8', '#DE8468', '#84B56E'],
+      palette: ['#E6A154', '#42C4A5', '#E37895', '#A58AF0', '#94C76B', '#8A94A8'],
+      entityPalette: ['#E6A154', '#42C4A5', '#E37895', '#A58AF0', '#94C76B', '#56B4E2', '#DE8468', '#84B56E'],
       statusColors: {
         played: '#58C496',
         playing: '#638FFF',
@@ -68,6 +80,18 @@
         none: '#5E6678'
       },
       heat: ['rgba(255,255,255,0.045)', 'rgba(99,143,255,0.23)', 'rgba(99,143,255,0.44)', 'rgba(99,143,255,0.70)', '#7BA2FF'],
+      goldBorder: 'rgba(224, 177, 104, 0.38)',
+      calTheme: {
+        fills: ['rgba(255,255,255,0.028)', 'rgba(158,170,196,0.085)', 'rgba(158,170,196,0.155)', 'rgba(158,170,196,0.24)', 'rgba(158,170,196,0.345)'],
+        borders: ['rgba(255,255,255,0.075)', 'rgba(158,170,196,0.155)', 'rgba(168,180,206,0.24)', 'rgba(182,194,220,0.34)', 'rgba(202,214,238,0.46)'],
+        texts: ['rgba(242,244,248,0.48)', 'rgba(242,244,248,0.86)', 'rgba(242,244,248,0.92)', '#F5F7FB', '#FFFFFF'],
+        futureBorder: 'rgba(255,255,255,0.17)',
+        futureText: 'rgba(242,244,248,0.35)',
+        todayBorder: 'rgba(126,164,255,0.76)',
+        pipBg: 'rgba(17,18,21,0.56)',
+        pipBorder: 'rgba(255,255,255,0.12)',
+        wdWeekend: 'rgba(154,180,240,0.78)'
+      },
       glowAlpha: 0.18
     };
   }
@@ -80,7 +104,11 @@
       const timer = setTimeout(() => resolve(null), 4000);
       img.onload = () => {
         clearTimeout(timer);
-        resolve(img);
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          resolve(img);
+        } else {
+          resolve(null);
+        }
       };
       img.onerror = () => {
         clearTimeout(timer);
@@ -245,10 +273,28 @@
   }
 
   /**
-   * Word-aware CJK + Latin smart line wrapper (never splits English words like "Lover" into "Love" / "r").
+   * Word-aware CJK + Latin smart line wrapper (never splits normal English words,
+   * and gracefully wraps extra-long unbroken tokens across lines without overflow).
    */
   function wrapLines(ctx, text, maxWidth, maxLines = 2) {
-    const tokens = String(text || '').match(/[A-Za-z0-9_'.+-]+[～~！!？?》〉）)”’]*|\s+|.[～~！!？?》〉）)”’、，。]*/gu) || [];
+    const rawTokens = String(text || '').match(/[《「『（(]*[A-Za-z0-9_'.+-]+[～~！!？?》〉）)”’]*|\s+|[《「『（(]?.[～~！!？?》〉）)”’、，。]*/gu) || [];
+    const tokens = [];
+    for (const tok of rawTokens) {
+      if (ctx.measureText(tok).width > maxWidth && tok.trim().length > 1) {
+        const chars = Array.from(tok);
+        for (let i = 0; i < chars.length; i++) {
+          if (i === 0 && /^[《「『（(]$/.test(chars[0]) && chars.length > 1) {
+            tokens.push(chars[0] + chars[1]);
+            i++;
+          } else {
+            tokens.push(chars[i]);
+          }
+        }
+      } else {
+        tokens.push(tok);
+      }
+    }
+
     const lines = [];
     let current = '';
 
@@ -275,7 +321,8 @@
     const m = Math.max(0, Math.round(mins || 0));
     if (m <= 0) return '0 分钟';
     if (m < 60) return `${m} 分钟`;
-    return `${(m / 60).toFixed(1)} 小时`;
+    const h = m / 60;
+    return h >= 1000 ? `${Math.round(h).toLocaleString()} 小时` : `${h.toFixed(1)} 小时`;
   }
 
   function fmtCompact(mins) {
@@ -289,7 +336,8 @@
   function fmtBigDur(mins) {
     const m = Math.max(0, Math.round(mins || 0));
     if (m < 60) return { val: String(m), unit: '分钟' };
-    return { val: (m / 60).toFixed(1), unit: '小时' };
+    const h = m / 60;
+    return { val: h >= 1000 ? Math.round(h).toLocaleString() : h.toFixed(1), unit: '小时' };
   }
 
   function fmtPct(ratio) {
@@ -324,8 +372,9 @@
     return drawPill(ctx, g.playStatusLabel || '未标记', x, y, tk.textSecondary, tk.track, 10, 18);
   }
 
-  async function renderLongPosterPng(view, dataset, theme) {
+  async function renderLongPosterPng(view, dataset, theme, options = {}) {
     const tk = getThemeTokens(theme);
+    const monthChartStyle = options && options.monthChartStyle === 'calendar' ? 'calendar' : 'bars';
     const W = 1000;
     const PAD = 34;
     const INNER_W = W - PAD * 2; // 932
@@ -379,11 +428,11 @@
       : 0;
 
     // Monthly exact heights:
-    // Row 1: Full-width 31-day chart
+    // Row 1: Full-width 31-day chart (exact same height for Stacked Bars & Calendar Heatmap!)
     // Row 2: Full-width Hero Banner + 2-Col Ranking (tight natural height for 1..7 games, zero empty void!)
     // Row 3: Equal-Height 7:5 Split (Left: Side-by-side W1..W5 & Mon..Sun Rhythm; Right: Appreciation Overview)
     // Row 4: Full-width Consistent Monthly Studio & Tag Imprint
-    const monthChartH = 222;
+    const monthChartH = 248;
     const monthRunners = view.mode === 'month' ? topGames.slice(1, 7) : [];
     const monthRunnerRows = Math.ceil(monthRunners.length / 2);
     const monthRankingH = topGames.length > 0
@@ -498,8 +547,12 @@
         y += periodPortraitH + GAP;
       }
     } else {
-      // Monthly Row 1: Full-Width 31-Day Stacked Bars + Complete Legend
-      drawPeriodStackedBarsCard(ctx, PAD, y, INNER_W, monthChartH, view, tk);
+      // Monthly Row 1: Full-Width 31-Day Stacked Bars OR Compact Equal-Height Calendar Heatmap
+      if (monthChartStyle === 'calendar') {
+        drawPeriodMonthCalendarCard(ctx, PAD, y, INNER_W, monthChartH, view, tk);
+      } else {
+        drawPeriodStackedBarsCard(ctx, PAD, y, INNER_W, monthChartH, view, tk);
+      }
       y += monthChartH + GAP;
 
       // Monthly Row 2: Full-Width Editorial Hero Banner + 2-Column Ranking
@@ -564,6 +617,7 @@
       ? String(view.anchor)
       : (view.mode === 'month' ? String(view.anchor).replace('-', '.') : 'WEEKLY');
     ctx.font = `800 64px ${FONT_SANS}`;
+    const wmWidth = ctx.measureText(wmText).width;
     ctx.fillStyle = tk.watermark;
     ctx.textAlign = 'right';
     ctx.fillText(wmText, x + w - 22, y + h - 22);
@@ -575,17 +629,19 @@
       : (view.mode === 'year' ? 'POTATOVN · ANNUAL ALMANAC' : 'POTATOVN · MONTHLY REPORT');
     const pillW = drawPill(ctx, modeTag, x + 24, y + 18, tk.accent, tk.accentSoft, 10.5, 20);
 
+    const safeTextMaxW = Math.max(360, w - 48 - wmWidth - 26);
+
     ctx.font = `400 12px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
-    ctx.fillText(view.periodSubtitle || '', x + 24 + pillW + 10, y + 32);
+    ctx.fillText(ellipsize(ctx, view.periodSubtitle || '', Math.max(200, w - 48 - pillW - 14)), x + 24 + pillW + 10, y + 32);
 
     ctx.font = `700 28px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(view.periodTitle || '游玩报告', x + 24, y + 72);
+    ctx.fillText(ellipsize(ctx, view.periodTitle || '游玩报告', safeTextMaxW), x + 24, y + 72);
 
     ctx.font = `400 13px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
-    const lines = wrapLines(ctx, view.headlineInsight || '', w - 180, 2);
+    const lines = wrapLines(ctx, view.headlineInsight || '', safeTextMaxW, 2);
     lines.forEach((line, idx) => {
       ctx.fillText(line, x + 24, y + 98 + idx * 18);
     });
@@ -637,26 +693,37 @@
       const kx = x + i * (kpiW + gap);
       drawBentoCard(ctx, kx, y, kpiW, h, tk, 16);
 
-      ctx.font = `600 12px ${FONT_SANS}`;
-      ctx.fillStyle = tk.textSecondary;
-      ctx.fillText(item.label, kx + 16, y + 25);
-
       let bFg = tk.textSecondary, bBg = tk.track;
       if (item.badgeDir === 'up') { bFg = tk.upFg; bBg = tk.upBg; }
       else if (item.badgeDir === 'down') { bFg = tk.downFg; bBg = tk.downBg; }
 
       ctx.font = `600 10.5px ${FONT_SANS}`;
-      const bw = ctx.measureText(item.badge).width + 17;
-      drawPill(ctx, item.badge, kx + kpiW - 14 - bw, y + 11, bFg, bBg, 10.5, 19);
+      const badgeText = ellipsize(ctx, item.badge, kpiW * 0.48);
+      const bw = ctx.measureText(badgeText).width + 17;
+      drawPill(ctx, badgeText, kx + kpiW - 14 - bw, y + 11, bFg, bBg, 10.5, 19);
 
-      ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.font = `600 12px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textSecondary;
+      ctx.fillText(ellipsize(ctx, item.label, Math.max(48, kpiW - bw - 36)), kx + 16, y + 25);
+
+      ctx.font = `500 12px ${FONT_SANS}`;
+      const unitW = ctx.measureText(item.unit).width;
+      const maxValLineW = kpiW - 32;
+      let valFontSize = 26;
+      ctx.font = `700 ${valFontSize}px ${FONT_SANS}`;
+      let vw = ctx.measureText(item.val).width;
+      while (vw + unitW + 6 > maxValLineW && valFontSize > 18) {
+        valFontSize -= 2;
+        ctx.font = `700 ${valFontSize}px ${FONT_SANS}`;
+        vw = ctx.measureText(item.val).width;
+      }
+
       ctx.fillStyle = tk.textPrimary;
       ctx.fillText(item.val, kx + 16, y + 64);
-      const vw = ctx.measureText(item.val).width;
 
       ctx.font = `500 12px ${FONT_SANS}`;
       ctx.fillStyle = tk.textMuted;
-      ctx.fillText(item.unit, kx + 16 + vw + 5, y + 63);
+      ctx.fillText(ellipsize(ctx, item.unit, Math.max(30, maxValLineW - vw - 5)), kx + 16 + vw + 5, y + 63);
 
       ctx.font = `400 11px ${FONT_SANS}`;
       ctx.fillStyle = tk.textMuted;
@@ -738,7 +805,7 @@
     });
 
     // 7-Day Stacked Plot with Left Y-Axis Gutter
-    const axisGutter = 34;
+    const axisGutter = 42;
     const plotX = x + 20 + axisGutter;
     const plotW = w - 40 - axisGutter;
     const plotTop = y + 118;
@@ -822,7 +889,7 @@
 
     if (days.length === 0) return;
 
-    const axisGutter = 34;
+    const axisGutter = 42;
     const plotX = x + 22 + axisGutter;
     const plotW = w - 44 - axisGutter;
     const plotTop = y + 52;
@@ -876,6 +943,152 @@
     });
 
     drawChartLegendRow(ctx, view.games, x + 22, x + w - 22, y + h - 15, tk);
+  }
+
+  function drawPeriodMonthCalendarCard(ctx, x, y, w, h, view, tk) {
+    drawBentoCard(ctx, x, y, w, h, tk, 18);
+
+    const cs = tk.calTheme;
+
+    ctx.font = `650 14.5px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textPrimary;
+    ctx.fillText('当月每日游玩足迹 · 月历热力图', x + 22, y + 28);
+
+    const days = view.days || [];
+    ctx.font = `400 11.5px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textMuted;
+    ctx.textAlign = 'right';
+    ctx.fillText(`全月 ${days.length} 天游玩密度与主力作品构成`, x + w - 22, y + 28);
+    ctx.textAlign = 'left';
+
+    if (days.length === 0) return;
+
+    const padX = 22;
+    const innerW = w - padX * 2;
+    const colGap = 6;
+    const leadPads = days[0].weekdayIndex || 0;
+    const numRows = Math.max(4, Math.ceil((leadPads + days.length) / 7));
+    const rowGap = numRows >= 6 ? 4.5 : 5.5;
+    const cellW = (innerW - colGap * 6) / 7;
+
+    // Weekday Headers (subtle tint on Sat/Sun)
+    const wdLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const wdY = y + 48;
+    ctx.font = `600 10.5px ${FONT_SANS}`;
+    ctx.textAlign = 'center';
+    wdLabels.forEach((lbl, col) => {
+      ctx.fillStyle = col >= 5 ? cs.wdWeekend : tk.textMuted;
+      ctx.fillText(lbl, x + padX + col * (cellW + colGap) + cellW / 2, wdY);
+    });
+    ctx.textAlign = 'left';
+
+    const gridTop = y + 56;
+    const gridBottom = y + h - 34;
+    const gridH = Math.max(100, gridBottom - gridTop);
+    const cellH = (gridH - rowGap * (numRows - 1)) / numRows;
+
+    const top5Ids = new Set((view.games || []).slice(0, 5).map(g => g.id));
+    const hrsWeights = [500, 560, 600, 660, 700];
+    const hrsAlphas = [0.6, 0.84, 0.90, 0.96, 1.0];
+
+    days.forEach((d, idx) => {
+      const slot = leadPads + idx;
+      const col = slot % 7;
+      const row = Math.floor(slot / 7);
+      const cx = x + padX + col * (cellW + colGap);
+      const cy = gridTop + row * (cellH + rowGap);
+
+      const isActive = !d.isFuture && d.totalMinutes > 0;
+      const lvl = d.isFuture ? 0 : Math.max(0, Math.min(4, d.level || 0));
+
+      const grouped = [];
+      if (isActive) {
+        let otherMins = 0;
+        (d.breakdown || []).forEach(sl => {
+          if (!sl || sl.minutes <= 0) return;
+          if (top5Ids.has(sl.id)) grouped.push({ minutes: sl.minutes, colorIndex: sl.colorIndex });
+          else otherMins += sl.minutes;
+        });
+        if (otherMins > 0) grouped.push({ minutes: otherMins, colorIndex: 5 });
+      }
+
+      if (d.isFuture) {
+        ctx.save();
+        roundRectPath(ctx, cx, cy, cellW, cellH, 8);
+        ctx.strokeStyle = cs.futureBorder;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3.5, 3]);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        roundRectPath(ctx, cx, cy, cellW, cellH, 8);
+        ctx.fillStyle = cs.fills[lvl];
+        ctx.fill();
+        ctx.lineWidth = d.isToday ? 1.4 : 1;
+        ctx.strokeStyle = d.isToday ? cs.todayBorder : cs.borders[lvl];
+        ctx.stroke();
+      }
+
+      // Left 2.8px primary game accent bar
+      if (isActive && grouped.length > 0) {
+        const leadColor = tk.palette[grouped[0].colorIndex] || tk.palette[5];
+        roundRectPath(ctx, cx + 1, cy + 3.5, 2.8, Math.max(6, cellH - 7), [0, 2, 2, 0]);
+        ctx.fillStyle = leadColor;
+        ctx.fill();
+      }
+
+      const midY = cy + cellH / 2;
+
+      // Left: Day number (+ subtle accent dot for Today)
+      ctx.textBaseline = 'middle';
+      ctx.font = `${d.isToday ? '750' : (isActive ? '650' : '560')} 11px ${FONT_SANS}`;
+      ctx.fillStyle = d.isToday ? tk.accent : (d.isFuture ? cs.futureText : cs.texts[lvl]);
+      ctx.fillText(String(d.dayOfMonth), cx + 9.5, midY + 0.5);
+      if (d.isToday) {
+        const numW = ctx.measureText(String(d.dayOfMonth)).width;
+        drawDot(ctx, cx + 9.5 + numW + 5, midY, 2.3, tk.accent);
+      }
+
+      // Right: Compact hours + ringed micro-capsule with colored game dots
+      if (isActive) {
+        const hrsText = fmtCompact(d.totalMinutes);
+        ctx.font = `${hrsWeights[lvl]} 10.5px ${FONT_SANS}`;
+        ctx.fillStyle = cs.texts[lvl];
+        ctx.globalAlpha = hrsAlphas[lvl];
+        ctx.textAlign = 'right';
+        ctx.fillText(hrsText, cx + cellW - 8, midY + 0.5);
+        const hrsW = ctx.measureText(hrsText).width;
+        ctx.textAlign = 'left';
+        ctx.globalAlpha = 1;
+
+        const slices = grouped.slice(0, 3);
+        if (slices.length > 0) {
+          const dotR = 2.4;
+          const dotStep = 7;
+          const pillW = slices.length * dotStep + 5;
+          const pillH = 11;
+          const pillX = cx + cellW - 8 - hrsW - 5 - pillW;
+          if (pillX > cx + 28) {
+            roundRectPath(ctx, pillX, midY - pillH / 2, pillW, pillH, 999);
+            ctx.fillStyle = cs.pipBg;
+            ctx.fill();
+            ctx.lineWidth = 0.8;
+            ctx.strokeStyle = cs.pipBorder;
+            ctx.stroke();
+
+            slices.forEach((sl, sIdx) => {
+              const dc = tk.palette[sl.colorIndex] || tk.palette[5];
+              drawDot(ctx, pillX + 5 + sIdx * dotStep, midY, dotR, dc);
+            });
+          }
+        }
+      }
+      ctx.textBaseline = 'alphabetic';
+    });
+
+    // Bottom Unified Footer: Full-width Game Legend (No redundant scale)
+    const footY = y + h - 14;
+    drawChartLegendRow(ctx, view.games, x + padX, x + w - padX, footY, tk);
   }
 
   /**
@@ -1232,9 +1445,10 @@
       let cx = rightColX;
       let cy = y + 62;
       tags.forEach((t, idx) => {
-        const label = `#${t.name}  ${fmtCompact(t.minutes)}`;
         ctx.font = `600 11px ${FONT_SANS}`;
         const hasDot = idx < 4;
+        const maxLabelW = Math.max(48, rightColW - (hasDot ? 32 : 24));
+        const label = ellipsize(ctx, `#${t.name}  ${fmtCompact(t.minutes)}`, maxLabelW);
         const tw = ctx.measureText(label).width + (hasDot ? 28 : 19);
         if (cx + tw > rightColX + rightColW) {
           cx = rightColX;
@@ -1245,6 +1459,11 @@
           roundRectPath(ctx, cx, cy, tw, 23, 999);
           ctx.fillStyle = isTop ? tk.accentSoft : tk.cardSubtle;
           ctx.fill();
+          if (!isTop) {
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = tk.border;
+            ctx.stroke();
+          }
           if (hasDot) {
             const dotColor = tk.entityPalette[(idx + 2) % tk.entityPalette.length];
             drawDot(ctx, cx + 11, cy + 11.5, 3, dotColor);
@@ -1282,7 +1501,9 @@
     const statusText = g.completedInPeriod ? '本期通关' : (g.playStatusLabel || '未标记');
     ctx.font = `600 10px ${FONT_SANS}`;
     const badgeW = ctx.measureText(statusText).width + 22;
-    const maxTitleW = Math.max(64, (rightEdge - durW - 12) - (textX + 11) - badgeW);
+    const fullTitleSpace = Math.max(40, (rightEdge - durW - 10) - (textX + 11));
+    const showInlineBadge = (fullTitleSpace - badgeW - 6) >= 48;
+    const maxTitleW = showInlineBadge ? (fullTitleSpace - badgeW - 6) : fullTitleSpace;
 
     ctx.font = `650 12.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
@@ -1290,7 +1511,9 @@
     ctx.fillText(cleanTitle, textX + 11, ty + 22);
     const actualTitleW = ctx.measureText(cleanTitle).width;
 
-    drawStatusBadgePill(ctx, g, textX + 11 + actualTitleW + 6, ty + 9, tk);
+    if (showInlineBadge) {
+      drawStatusBadgePill(ctx, g, textX + 11 + actualTitleW + 6, ty + 9, tk);
+    }
 
     const ratingNote = g.ratingValue ? ` · ★ ${Number(g.ratingValue).toFixed(1)}` : '';
     ctx.font = `400 10.5px ${FONT_SANS}`;
@@ -1368,8 +1591,8 @@
         const bh = Math.max(6, (item.minutes / maxVal) * plotH);
         const by = baseY - bh;
         roundRectPath(ctx, bx, by, barW, bh, [5, 5, 2, 2]);
-        ctx.fillStyle = item.isPeak ? tk.accent : tk.palette[0];
-        ctx.globalAlpha = item.isPeak ? 1 : 0.48;
+        ctx.fillStyle = tk.accent;
+        ctx.globalAlpha = item.isPeak ? 1 : 0.44;
         ctx.fill();
         ctx.globalAlpha = 1;
 
@@ -1451,10 +1674,10 @@
 
     ctx.font = `500 10.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
-    ctx.fillText(avgLbl, x + padX + 11, tileY + 19);
+    ctx.fillText(ellipsize(ctx, avgLbl, tileW - 22), x + padX + 11, tileY + 19);
     ctx.font = `700 16.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.gold;
-    ctx.fillText(avgVal, x + padX + 11, tileY + 43);
+    ctx.fillText(ellipsize(ctx, avgVal, tileW - 22), x + padX + 11, tileY + 43);
 
     const rx = x + padX + tileW + 10;
     ctx.font = `500 10.5px ${FONT_SANS}`;
@@ -1462,7 +1685,7 @@
     ctx.fillText('完结 / 涉猎进度', rx + 11, tileY + 19);
     ctx.font = `700 16.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(`${view.kpi.completedInPeriodCount || 0} / ${(view.games || []).length} 部`, rx + 11, tileY + 43);
+    ctx.fillText(ellipsize(ctx, `${(view.kpi && view.kpi.completedInPeriodCount) || 0} / ${(view.games || []).length} 部`, tileW - 22), rx + 11, tileY + 43);
 
     // Newly Added Games Strip at Bottom
     const addY = tileY + 72;
@@ -1545,6 +1768,7 @@
         ctx.stroke();
       }
     }
+    ctx.fillStyle = tk.textMuted;
     ctx.fillText('少', legRight - 18 - 5 * 14 - 4, y + 26);
     ctx.textAlign = 'left';
 
@@ -1607,7 +1831,7 @@
     }
 
     const months = view.months || [];
-    const axisGutter = 34;
+    const axisGutter = 42;
     const plotX = x + 18 + axisGutter;
     const plotW = w - 36 - axisGutter;
     const plotTop = y + 60;
@@ -1637,8 +1861,8 @@
         const barH = Math.max(6, (m.minutes / maxM) * plotH);
         const by = baseY - barH;
         roundRectPath(ctx, bx, by, barW, barH, [6, 6, 2, 2]);
-        ctx.fillStyle = m.isPeak ? tk.accent : tk.palette[0];
-        ctx.globalAlpha = m.isPeak ? 1 : 0.52;
+        ctx.fillStyle = tk.accent;
+        ctx.globalAlpha = m.isPeak ? 1 : 0.46;
         ctx.fill();
         ctx.globalAlpha = 1;
 
@@ -1733,7 +1957,8 @@
 
     const pGap = 14;
     const innerW = w - padX * 2;
-    const cardW = (innerW - pGap * 3) / 4;
+    const cols = Math.max(2, Math.min(4, top4.length));
+    const cardW = (innerW - pGap * (cols - 1)) / cols;
     const posterH = 354;
     const posterY = y + 50;
 
@@ -1744,7 +1969,7 @@
       if (idx === 0) {
         roundRectPath(ctx, cx, posterY, cardW, posterH, 14);
         ctx.lineWidth = 1.2;
-        ctx.strokeStyle = 'rgba(224, 177, 104, 0.38)';
+        ctx.strokeStyle = tk.goldBorder || 'rgba(224, 177, 104, 0.38)';
         ctx.stroke();
       }
 
@@ -1771,14 +1996,21 @@
 
       ctx.font = `400 11px ${FONT_SANS}`;
       ctx.fillStyle = tk.textMuted;
-      ctx.fillText(ellipsize(ctx, `${g.developer} · 活跃 ${g.activeDays} 天`, cw), cx + 10, infoY + 18);
+      const daysSuffix = ` · 活跃 ${g.activeDays} 天`;
+      const daysSuffixW = ctx.measureText(daysSuffix).width;
+      const devClean = ellipsize(ctx, g.developer || '未知会社', Math.max(40, cw - daysSuffixW));
+      ctx.fillText(devClean + daysSuffix, cx + 10, infoY + 18);
 
       let pillX = cx + 10;
       pillX += drawStatusBadgePill(ctx, g, pillX, infoY + 27, tk) + 6;
       if (g.ratingValue && g.ratingValue > 0) {
         const rType = g.ratingIsPersonal ? '个人' : '综合';
-        const rTxt = `★ ${Number(g.ratingValue).toFixed(g.ratingIsPersonal && Number.isInteger(g.ratingValue) ? 0 : 1)} ${rType}`;
-        drawPill(ctx, rTxt, pillX, infoY + 27, tk.gold, tk.goldSoft, 10, 18);
+        const rTxt = `★ ${Number(g.ratingValue).toFixed(1)} ${rType}`;
+        ctx.font = `600 10px ${FONT_SANS}`;
+        const rW = ctx.measureText(rTxt).width + 17;
+        if (pillX + rW <= cx + cardW - 8) {
+          drawPill(ctx, rTxt, pillX, infoY + 27, tk.gold, tk.goldSoft, 10, 18);
+        }
       }
 
       ctx.font = `700 14.5px ${FONT_SANS}`;
@@ -1903,7 +2135,7 @@
 
       ctx.font = `650 12.5px ${FONT_SANS}`;
       ctx.fillStyle = tk.textPrimary;
-      ctx.fillText(`# ${t.name} (${t.gamesCount} 部)`, x + 32, ty + 11);
+      ctx.fillText(ellipsize(ctx, `# ${t.name} (${t.gamesCount} 部)`, w - 180), x + 32, ty + 11);
 
       ctx.font = `500 11.5px ${FONT_SANS}`;
       ctx.fillStyle = tk.textSecondary;
@@ -1927,8 +2159,8 @@
     let cx = x + 20;
     let cy = y + 132;
     capsules.forEach((t, idx) => {
-      const label = `#${t.name} · ${fmtCompact(t.minutes)}`;
       ctx.font = `600 11.5px ${FONT_SANS}`;
+      const label = ellipsize(ctx, `#${t.name} · ${fmtCompact(t.minutes)}`, w - 62);
       const tw = ctx.measureText(label).width + 20;
       if (cx + tw > x + w - 18) {
         cx = x + 20;
@@ -1939,6 +2171,11 @@
         roundRectPath(ctx, cx, cy, tw, 24, 999);
         ctx.fillStyle = isHighlight ? tk.accentSoft : tk.cardSubtle;
         ctx.fill();
+        if (!isHighlight) {
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = tk.border;
+          ctx.stroke();
+        }
         ctx.fillStyle = isHighlight ? tk.accent : tk.textPrimary;
         ctx.fillText(label, cx + 10, cy + 16);
         cx += tw + 7;

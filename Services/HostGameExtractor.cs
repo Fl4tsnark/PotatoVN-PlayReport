@@ -186,12 +186,32 @@ public static class HostGameExtractor
     private static string? CleanLocalImagePath(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
-        string trimmed = path.Trim();
+        string trimmed = path.Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(trimmed)) return null;
         if (trimmed.StartsWith("ms-appx:", StringComparison.OrdinalIgnoreCase)) return null;
         if (string.Equals(trimmed, Galgame.DefaultImagePath, StringComparison.OrdinalIgnoreCase)) return null;
+
         try
         {
-            return File.Exists(trimmed) ? trimmed : null;
+            if (trimmed.StartsWith("file://", StringComparison.OrdinalIgnoreCase) &&
+                Uri.TryCreate(trimmed, UriKind.Absolute, out var fileUri) &&
+                fileUri.IsFile)
+            {
+                trimmed = fileUri.LocalPath;
+            }
+
+            if (File.Exists(trimmed)) return trimmed;
+
+            if (trimmed.Contains('%'))
+            {
+                string unescaped = Uri.UnescapeDataString(trimmed);
+                if (!string.Equals(unescaped, trimmed, StringComparison.Ordinal) && File.Exists(unescaped))
+                {
+                    return unescaped;
+                }
+            }
+
+            return null;
         }
         catch
         {

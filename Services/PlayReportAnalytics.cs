@@ -131,9 +131,9 @@ public static class PlayReportAnalytics
 
         return mode switch
         {
-            "week" => BuildWeekView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder),
+            "month" => BuildMonthView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder),
             "year" => BuildYearView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder),
-            _ => BuildMonthView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder)
+            _ => BuildWeekView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder)
         };
     }
 
@@ -656,7 +656,8 @@ public static class PlayReportAnalytics
                 Sublabel = $"{b.WStart.Month}.{b.WStart.Day}–{b.WEnd.Day}",
                 Minutes = b.Minutes,
                 ActiveDays = b.ActiveDays,
-                IsPeak = peak > 0 && b.Minutes == peak
+                IsPeak = peak > 0 && b.Minutes == peak,
+                Anchor = GetMonday(b.WStart).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             });
         }
         return list;
@@ -1070,7 +1071,9 @@ public static class PlayReportAnalytics
         }
 
         double pct = Math.Abs(ratio) * 100.0;
-        string pctStr = pct >= 100 ? $"{Math.Round(pct):F0}%" : $"{pct:F1}%";
+        string pctStr = pct >= 1000
+            ? "999%+"
+            : (pct >= 100 ? $"{Math.Round(pct):F0}%" : $"{pct:F1}%");
         return ratio > 0
             ? (Math.Round(ratio, 4), "up", $"↑ {pctStr}")
             : (Math.Round(ratio, 4), "down", $"↓ {pctStr}");
@@ -1154,9 +1157,9 @@ public static class PlayReportAnalytics
     {
         return mode?.Trim().ToLowerInvariant() switch
         {
-            "week" => "week",
+            "month" => "month",
             "year" => "year",
-            _ => "month"
+            _ => "week"
         };
     }
 

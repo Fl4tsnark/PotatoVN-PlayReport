@@ -45,6 +45,8 @@ public sealed class PlayReportPage : Page
 
     private readonly ConcurrentDictionary<string, string> _imageRegistry = new(StringComparer.OrdinalIgnoreCase);
     private List<RawGameSnapshot> _cachedSnapshots = new();
+    private string _currentMode = "week";
+    private string? _currentAnchor;
     private bool _webInitialized;
     private bool _webReady;
     private bool _initializing;
@@ -359,6 +361,16 @@ public sealed class PlayReportPage : Page
             byte[] bytes;
             using (var fs = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
+                if (fs.Length <= 0 || fs.Length > 32L * 1024 * 1024)
+                {
+                    args.Response = sender.Environment.CreateWebResourceResponse(
+                        null,
+                        404,
+                        "Not Found",
+                        "Access-Control-Allow-Origin: *");
+                    return;
+                }
+
                 bytes = new byte[fs.Length];
                 int offset = 0;
                 while (offset < bytes.Length)
@@ -425,18 +437,42 @@ public sealed class PlayReportPage : Page
                     if (_webView is not null) _webView.Opacity = 1;
                     _loadingRing.IsActive = false;
                     _statusOverlay.Visibility = Visibility.Collapsed;
-                    await PushBootstrapPayloadAsync(forceReload: false);
+                    await PushBootstrapPayloadAsync(forceReload: false, preserveView: false);
                     break;
 
                 case "refresh":
-                    await PushBootstrapPayloadAsync(forceReload: true);
+                {
+                    if (root.TryGetProperty("mode", out var mp) && !string.IsNullOrWhiteSpace(mp.GetString()))
+                    {
+                        _currentMode = NormalizeHostMode(mp.GetString());
+                    }
+                    if (root.TryGetProperty("anchor", out var ap) && !string.IsNullOrWhiteSpace(ap.GetString()))
+                    {
+                        _currentAnchor = ap.GetString();
+                    }
+                    await PushBootstrapPayloadAsync(forceReload: true, preserveView: true);
                     break;
+                }
 
                 case "requestPeriod":
                 {
-                    string mode = root.TryGetProperty("mode", out var mp) ? (mp.GetString() ?? "month") : "month";
+                    string mode = NormalizeHostMode(root.TryGetProperty("mode", out var mp) ? mp.GetString() : "week");
                     string? anchor = root.TryGetProperty("anchor", out var ap) ? ap.GetString() : null;
+                    _currentMode = mode;
+                    _currentAnchor = anchor;
                     PushPeriodPayload(mode, anchor);
+                    break;
+                }
+
+                case "savePrefs":
+                {
+                    string? style = root.TryGetProperty("monthChartStyle", out var sp) ? sp.GetString() : null;
+                    if (style is not null &&
+                        (string.Equals(style, "bars", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(style, "calendar", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        SavePreferences(style.ToLowerInvariant());
+                    }
                     break;
                 }
 
@@ -515,7 +551,7 @@ public sealed class PlayReportPage : Page
         }
     }
 
-    private async Task PushBootstrapPayloadAsync(bool forceReload)
+    private async Task PushBootstrapPayloadAsync(bool forceReload, bool preserveView = false)
     {
         if (forceReload || _cachedSnapshots.Count == 0)
         {
@@ -532,19 +568,31 @@ public sealed class PlayReportPage : Page
             coverUrlBuilder: (uuid, hasCover) => hasCover ? $"https://{VirtualCoverHost}/{uuid:N}-cover" : null,
             headerUrlBuilder: (uuid, hasHeader) => hasHeader ? $"https://{VirtualCoverHost}/{uuid:N}-header" : null);
 
-        var initialMonth = PlayReportAnalytics.BuildPeriodPayload(
+        string targetMode = preserveView ? NormalizeHostMode(_currentMode) : "week";
+        string? targetAnchor = preserveView && !string.IsNullOrWhiteSpace(_currentAnchor)
+            ? _currentAnchor
+            : ResolveDefaultAnchor(dataset, targetMode);
+
+        var initialView = PlayReportAnalytics.BuildPeriodPayload(
             _cachedSnapshots,
-            "month",
-            dataset.DefaultAnchors.Month,
+            targetMode,
+            targetAnchor,
             today,
             coverUrlBuilder: (uuid, hasCover) => hasCover ? $"https://{VirtualCoverHost}/{uuid:N}-cover" : null,
             headerUrlBuilder: (uuid, hasHeader) => hasHeader ? $"https://{VirtualCoverHost}/{uuid:N}-header" : null);
+
+        _currentMode = initialView.Mode;
+        _currentAnchor = initialView.Anchor;
+
+        var prefs = LoadPreferences();
 
         PostToWeb(new
         {
             type = "bootstrap",
             dataset,
-            initialView = initialMonth
+            initialView,
+            prefs,
+            isRefresh = preserveView
         });
     }
 
@@ -559,11 +607,84 @@ public sealed class PlayReportPage : Page
             coverUrlBuilder: (uuid, hasCover) => hasCover ? $"https://{VirtualCoverHost}/{uuid:N}-cover" : null,
             headerUrlBuilder: (uuid, hasHeader) => hasHeader ? $"https://{VirtualCoverHost}/{uuid:N}-header" : null);
 
+        _currentMode = payload.Mode;
+        _currentAnchor = payload.Anchor;
+
         PostToWeb(new
         {
             type = "periodData",
             view = payload
         });
+    }
+
+    private static string NormalizeHostMode(string? mode) => mode?.Trim().ToLowerInvariant() switch
+    {
+        "month" => "month",
+        "year" => "year",
+        _ => "week"
+    };
+
+    private static string ResolveDefaultAnchor(FullReportDatasetDto dataset, string mode) => mode switch
+    {
+        "month" => dataset.DefaultAnchors.Month,
+        "year" => dataset.DefaultAnchors.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        _ => dataset.DefaultAnchors.WeekStart
+    };
+
+    private static string ResolvePrefsFilePath()
+    {
+        return Path.Combine(Plugin.ResolvePluginLocalDataRoot(Plugin.HostApi), "prefs.json");
+    }
+
+    private static Dictionary<string, string> LoadPreferences()
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            string path = ResolvePrefsFilePath();
+            if (!File.Exists(path)) return result;
+
+            string json = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("monthChartStyle", out var prop))
+            {
+                string? style = prop.GetString();
+                if (style is not null &&
+                    (string.Equals(style, "bars", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(style, "calendar", StringComparison.OrdinalIgnoreCase)))
+                {
+                    result["monthChartStyle"] = style.ToLowerInvariant();
+                }
+            }
+        }
+        catch
+        {
+            // Corrupted or inaccessible prefs file is safely ignored
+        }
+        return result;
+    }
+
+    private static void SavePreferences(string monthChartStyle)
+    {
+        try
+        {
+            string path = ResolvePrefsFilePath();
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            string payload = JsonSerializer.Serialize(new { monthChartStyle }, JsonOpts);
+            string tempPath = path + ".tmp";
+            File.WriteAllText(tempPath, payload);
+            File.Move(tempPath, path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Plugin.SafeLog(Plugin.HostApi, InfoBarSeverity.Warning, $"保存视图偏好失败: {ex.Message}");
+        }
     }
 
     private void PushThemeToWeb()
@@ -582,7 +703,7 @@ public sealed class PlayReportPage : Page
         DispatcherQueue?.TryEnqueue(async () =>
         {
             if (_disposed || !_webReady) return;
-            await PushBootstrapPayloadAsync(forceReload: true);
+            await PushBootstrapPayloadAsync(forceReload: true, preserveView: true);
         });
     }
 

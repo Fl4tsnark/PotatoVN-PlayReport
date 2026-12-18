@@ -23,25 +23,64 @@
 
   const STATUS_COLORS = {
     played: 'var(--delta-up-fg)',
-    playing: 'var(--c-slot-0)',
+    playing: 'var(--accent-primary)',
     shelved: 'var(--c-slot-3)',
     abandoned: 'var(--c-slot-4)',
     want: 'var(--c-slot-1)',
     none: 'var(--c-slot-5)'
   };
 
+  const STORAGE_KEY_MONTH_CHART = 'potatovn.playreport.monthChartStyle';
+
+  function getUrlParam(name) {
+    try {
+      return new URLSearchParams(window.location.search).get(name);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function loadInitialMonthChartStyle() {
+    const q = getUrlParam('monthChart');
+    if (q === 'bars' || q === 'calendar') return q;
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY_MONTH_CHART);
+      if (saved === 'bars' || saved === 'calendar') return saved;
+    } catch (_) {}
+    return 'bars';
+  }
+
+  function saveMonthChartStyle(style, notifyHost = true) {
+    if (style !== 'bars' && style !== 'calendar') return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY_MONTH_CHART, style);
+    } catch (_) {}
+    if (notifyHost) {
+      postHostMessage({ type: 'savePrefs', monthChartStyle: style });
+    }
+  }
+
+  function getCalScheme() {
+    return document.documentElement.getAttribute('data-cal-scheme') === 'b' ? 'b' : 'a';
+  }
+
   const state = {
     dataset: null,
     previewViews: null, // Used only in standalone browser preview mode
-    mode: 'month',
+    mode: 'week',
     anchors: {
       week: '',
       month: '',
       year: ''
     },
-    monthChartStyle: 'bars', // 'bars' | 'calendar'
+    monthChartStyle: loadInitialMonthChartStyle(), // 'bars' | 'calendar'
+    lockedLegendKey: null,
     expandedRanking: false,
     currentView: null,
+    activityIndex: null,
+    pickerOpen: false,
+    pickerCursorYear: new Date().getFullYear(),
+    pickerCursorMonth: new Date().getMonth() + 1,
     ambientCache: new Map(),
     toastTimer: null
   };
@@ -51,7 +90,10 @@
     periodSubtitle: document.getElementById('periodSubtitle'),
     periodTitle: document.getElementById('periodTitle'),
     headlineInsight: document.getElementById('headlineInsight'),
+    periodNav: document.getElementById('periodNav'),
     navAnchorLabel: document.getElementById('navAnchorLabel'),
+    navAnchorText: document.getElementById('navAnchorText'),
+    periodPicker: document.getElementById('periodPicker'),
     btnPrev: document.getElementById('btnPrev'),
     btnNext: document.getElementById('btnNext'),
     btnCurrent: document.getElementById('btnCurrent'),
@@ -94,7 +136,7 @@
     if (mins < 60) return { num: String(mins), unit: '分钟' };
     const hrs = mins / 60;
     return {
-      num: hrs >= 100 ? hrs.toFixed(1) : hrs.toFixed(1),
+      num: hrs >= 1000 ? Math.round(hrs).toLocaleString() : hrs.toFixed(1),
       unit: '小时'
     };
   }
@@ -103,7 +145,8 @@
     const mins = Math.max(0, Math.round(minutes || 0));
     if (mins <= 0) return '0 分钟';
     if (mins < 60) return `${mins} 分钟`;
-    return `${(mins / 60).toFixed(1)} 小时`;
+    const hrs = mins / 60;
+    return hrs >= 1000 ? `${Math.round(hrs).toLocaleString()} 小时` : `${hrs.toFixed(1)} 小时`;
   }
 
   function fmtCompactAxis(minutes) {
@@ -112,6 +155,105 @@
     if (mins < 60) return `${mins}m`;
     const h = mins / 60;
     return h >= 100 ? `${Math.round(h)}h` : `${h.toFixed(1)}h`;
+  }
+
+  function safeCssUrl(url) {
+    if (!url) return '';
+    return String(url)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\(/g, '%28')
+      .replace(/\)/g, '%29')
+      .replace(/\s/g, '%20');
+  }
+
+  /* ================= DATE & ACTIVITY INDEX HELPERS ================= */
+  function parseIsoDate(str) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || '').trim());
+    if (!m) return null;
+    return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+  }
+
+  function toIsoDate(y, m, d) {
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function getMondayIsoFromParts(y, m, d) {
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    const dow = dt.getUTCDay(); // 0=Sun..6=Sat
+    const diff = dow === 0 ? 6 : dow - 1;
+    dt.setUTCDate(dt.getUTCDate() - diff);
+    return toIsoDate(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+  }
+
+  function addDaysIso(iso, deltaDays) {
+    const p = parseIsoDate(iso);
+    if (!p) return iso;
+    const dt = new Date(Date.UTC(p.y, p.m - 1, p.d + deltaDays));
+    return toIsoDate(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+  }
+
+  function rebuildActivityIndex(dataset) {
+    const dailyMinutes = new Map();
+    const weeklyMinutes = new Map();
+    const monthlyMinutes = new Map();
+    const yearlyMinutes = new Map();
+
+    const todayStr = (dataset && dataset.today) || new Date().toISOString().slice(0, 10);
+    const todayParts = parseIsoDate(todayStr) || {
+      y: new Date().getFullYear(),
+      m: new Date().getMonth() + 1,
+      d: new Date().getDate()
+    };
+    const currentWeekMonday = (dataset && dataset.defaultAnchors && dataset.defaultAnchors.weekStart)
+      || getMondayIsoFromParts(todayParts.y, todayParts.m, todayParts.d);
+    const currentMonthKey = `${String(todayParts.y).padStart(4, '0')}-${String(todayParts.m).padStart(2, '0')}`;
+
+    const yearSet = new Set([todayParts.y]);
+    if (dataset && Array.isArray(dataset.availableYears)) {
+      dataset.availableYears.forEach(y => {
+        const yn = Number(y);
+        if (yn >= 2000 && yn <= 2100) yearSet.add(yn);
+      });
+    }
+
+    const games = (dataset && Array.isArray(dataset.games)) ? dataset.games : [];
+    for (const g of games) {
+      const daily = g && g.daily;
+      if (!daily || typeof daily !== 'object') continue;
+      for (const [dateStr, rawMins] of Object.entries(daily)) {
+        const mins = Number(rawMins) || 0;
+        if (mins <= 0) continue;
+        const p = parseIsoDate(dateStr);
+        if (!p) continue;
+        dailyMinutes.set(dateStr, (dailyMinutes.get(dateStr) || 0) + mins);
+        const monKey = getMondayIsoFromParts(p.y, p.m, p.d);
+        weeklyMinutes.set(monKey, (weeklyMinutes.get(monKey) || 0) + mins);
+        const mKey = `${String(p.y).padStart(4, '0')}-${String(p.m).padStart(2, '0')}`;
+        monthlyMinutes.set(mKey, (monthlyMinutes.get(mKey) || 0) + mins);
+        yearlyMinutes.set(p.y, (yearlyMinutes.get(p.y) || 0) + mins);
+        yearSet.add(p.y);
+      }
+    }
+
+    const minYear = Math.min(...yearSet, todayParts.y);
+    const maxYear = Math.max(...yearSet, todayParts.y);
+    const years = [];
+    for (let y = minYear; y <= maxYear; y++) {
+      if (y <= todayParts.y) years.push(y);
+    }
+
+    state.activityIndex = {
+      dailyMinutes,
+      weeklyMinutes,
+      monthlyMinutes,
+      yearlyMinutes,
+      years,
+      todayStr,
+      todayParts,
+      currentWeekMonday,
+      currentMonthKey
+    };
   }
 
   function fmtPct(ratio) {
@@ -234,6 +376,9 @@
         frame.innerHTML = `<div class="cover-fallback"><span class="cover-fallback-char">${esc(ch)}</span><span class="cover-fallback-title">${esc(tt)}</span></div>`;
       }, { once: true });
     });
+    container.querySelectorAll('.added-chip img').forEach(img => {
+      img.addEventListener('error', () => img.remove(), { once: true });
+    });
   }
 
   function renderRatingBadge(ratingValue, ratingIsPersonal) {
@@ -278,25 +423,45 @@
     tt.style.top = `${Math.max(8, y)}px`;
   }
 
+  function showTooltipAboveAnchor(anchorEl, htmlContent) {
+    const tt = els.tooltip;
+    if (!tt || !anchorEl) return;
+    tt.innerHTML = htmlContent;
+    tt.hidden = false;
+    const aRect = anchorEl.getBoundingClientRect();
+    const tRect = tt.getBoundingClientRect();
+    let x = aRect.right - tRect.width;
+    if (x < 10) x = 10;
+    if (x + tRect.width + 10 > window.innerWidth) {
+      x = window.innerWidth - tRect.width - 10;
+    }
+    let y = aRect.top - tRect.height - 10;
+    if (y < 10) y = aRect.bottom + 10;
+    tt.style.left = `${Math.round(x)}px`;
+    tt.style.top = `${Math.round(y)}px`;
+  }
+
   function hideTooltip() {
     if (els.tooltip) els.tooltip.hidden = true;
   }
 
-  function buildDayTooltipHtml(day) {
+  function buildDayTooltipHtml(day, peakMinutes = 0) {
     const wNames = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     const wName = wNames[day.weekdayIndex] || '';
+    const isPeak = !day.isFuture && peakMinutes > 0 && day.totalMinutes === peakMinutes;
     const totalStr = day.isFuture ? '未来日期' : (day.totalMinutes > 0 ? fmtDurationInline(day.totalMinutes) : '未游玩');
     let rowsHtml = '';
 
     if (day.breakdown && day.breakdown.length > 0) {
       const shown = day.breakdown.slice(0, 6);
+      const dayTotal = Math.max(1, day.totalMinutes || 1);
       rowsHtml = `<div class="tt-list">` + shown.map(item => `
         <div class="tt-row">
           <span class="tt-game">
             <span class="tt-dot" style="background:${PALETTE_VARS[item.colorIndex] || PALETTE_VARS[5]}"></span>
             <span class="tt-name">${esc(item.title)}</span>
           </span>
-          <span class="tt-mins">${fmtDurationInline(item.minutes)}</span>
+          <span class="tt-mins">${fmtDurationInline(item.minutes)}<span class="tt-pct">${fmtPct(item.minutes / dayTotal)}</span></span>
         </div>
       `).join('');
       if (day.breakdown.length > 6) {
@@ -309,7 +474,7 @@
 
     return `
       <div class="tt-head">
-        <span class="tt-date">${esc(day.date)} · ${wName}</span>
+        <span class="tt-date">${esc(day.date)} · ${wName}${isPeak ? '<span class="tt-peak-badge">✦ 峰值</span>' : ''}</span>
         <span class="tt-total">${esc(totalStr)}</span>
       </div>
       ${rowsHtml}
@@ -340,9 +505,24 @@
     els.periodSubtitle.textContent = view.periodSubtitle || '';
     els.headlineInsight.textContent = view.headlineInsight || '';
 
-    els.navAnchorLabel.textContent = formatNavAnchor(view);
+    if (els.navAnchorText) {
+      els.navAnchorText.textContent = formatNavAnchor(view);
+    } else {
+      els.navAnchorLabel.textContent = formatNavAnchor(view);
+    }
     els.btnNext.disabled = !view.canGoNext;
-    els.btnCurrent.disabled = !!view.isCurrentPeriod;
+    if (els.btnCurrent) {
+      els.btnCurrent.disabled = !!view.isCurrentPeriod;
+      const curTip = view.mode === 'week' ? '回到本周' : (view.mode === 'year' ? '回到今年' : '回到本月');
+      els.btnCurrent.title = view.isCurrentPeriod ? `当前已处于${curTip.slice(2)}` : curTip;
+      els.btnCurrent.setAttribute('aria-label', curTip);
+    }
+
+    const hasExportableData = !!(view.kpi && view.kpi.totalMinutes > 0 && view.games && view.games.length > 0);
+    if (!els.btnExport.classList.contains('is-busy')) {
+      els.btnExport.disabled = !hasExportableData;
+      els.btnExport.title = hasExportableData ? '导出当前周期 2x 高清总结长图' : '当前周期暂无游玩记录可导出';
+    }
 
     document.querySelectorAll('.seg-btn').forEach(btn => {
       const active = btn.getAttribute('data-mode') === view.mode;
@@ -393,7 +573,28 @@
   }
 
   /* ================= SHARED CHART BUILDERS ================= */
-  function buildStackedBarsHtml(days, games, isMonthMode) {
+  function buildGameLegendHtml(games, singleRow = false, interactive = false) {
+    const shown = (games || []).slice(0, 5);
+    const interCls = interactive ? ' is-interactive' : '';
+    const legendItems = shown.map(g => `
+      <span class="legend-item${interCls}" ${interactive ? `data-legend-key="${esc(g.id)}" role="button" tabindex="0"` : ''} title="${esc(g.title)}${interactive ? '（悬停高亮，点击锁定）' : ''}">
+        <span class="legend-swatch" style="background:${PALETTE_VARS[g.colorIndex] || PALETTE_VARS[5]}"></span>
+        <span class="legend-name">${esc(g.title)}</span>
+      </span>
+    `);
+    if ((games || []).length > 5) {
+      legendItems.push(`
+        <span class="legend-item${interCls}" ${interactive ? `data-legend-key="__other__" role="button" tabindex="0"` : ''} title="其余 ${games.length - 5} 部作品${interactive ? '（悬停高亮，点击锁定）' : ''}">
+          <span class="legend-swatch" style="background:${PALETTE_VARS[5]}"></span>
+          <span class="legend-name">其余 ${games.length - 5} 部作品</span>
+        </span>
+      `);
+    }
+    if (legendItems.length === 0) return '<div class="chart-legend is-single-row"></div>';
+    return `<div class="chart-legend ${singleRow ? 'is-single-row' : ''}">${legendItems.join('')}</div>`;
+  }
+
+  function buildStackedBarsHtml(days, games, isMonthMode, omitLegend = false) {
     const rawPeak = Math.max(0, ...days.map(d => d.totalMinutes || 0));
     const maxMins = Math.max(60, rawPeak);
     const midMins = Math.round(maxMins / 2);
@@ -442,35 +643,25 @@
       `;
     }).join('');
 
-    // Legend: top 5 games + "其他作品" if games.length > 5
-    const legendItems = games.slice(0, 5).map(g => `
-      <span class="legend-item">
-        <span class="legend-swatch" style="background:${PALETTE_VARS[g.colorIndex]}"></span>
-        <span class="legend-name">${esc(g.title)}</span>
-      </span>
-    `);
-    if (games.length > 5) {
-      legendItems.push(`
-        <span class="legend-item">
-          <span class="legend-swatch" style="background:${PALETTE_VARS[5]}"></span>
-          <span class="legend-name">其余 ${games.length - 5} 部作品</span>
-        </span>
-      `);
-    }
-
     const topOffset = isMonthMode ? 24 : 32;
+    const plotHtml = `
+      <div class="stacked-bars-plot ${isMonthMode ? 'is-month' : ''}">
+        <div class="plot-guide-line" style="bottom:calc(100% - ${topOffset}px)">
+          <span class="plot-guide-label">${fmtCompactAxis(maxMins)}</span>
+        </div>
+        <div class="plot-guide-line" style="bottom:calc((100% - ${topOffset}px) / 2 + 13px)">
+          <span class="plot-guide-label">${fmtCompactAxis(midMins)}</span>
+        </div>
+        ${barsHtml}
+      </div>
+    `;
+
+    if (omitLegend) return plotHtml;
+
     return `
       <div class="chart-wrap">
-        <div class="stacked-bars-plot ${isMonthMode ? 'is-month' : ''}">
-          <div class="plot-guide-line" style="bottom:calc(100% - ${topOffset}px)">
-            <span class="plot-guide-label">${fmtCompactAxis(maxMins)}</span>
-          </div>
-          <div class="plot-guide-line" style="bottom:calc((100% - ${topOffset}px) / 2 + 13px)">
-            <span class="plot-guide-label">${fmtCompactAxis(midMins)}</span>
-          </div>
-          ${barsHtml}
-        </div>
-        ${legendItems.length > 0 ? `<div class="chart-legend">${legendItems.join('')}</div>` : ''}
+        ${plotHtml}
+        ${(games || []).length > 0 ? buildGameLegendHtml(games, false) : ''}
       </div>
     `;
   }
@@ -568,9 +759,9 @@
           ${tags.map((t, idx) => {
             const dotColor = ENTITY_PALETTE_VARS[(idx + 2) % ENTITY_PALETTE_VARS.length];
             return `
-              <span class="tag-capsule ${idx < 3 ? 'is-top' : ''}">
+              <span class="tag-capsule ${idx < 3 ? 'is-top' : ''}" title="#${esc(t.name)}">
                 ${idx < 4 ? `<span class="legend-swatch" style="background:${dotColor};border-radius:99px;width:6.5px;height:6.5px"></span>` : ''}
-                <span>#${esc(t.name)}</span>
+                <span class="tag-capsule-label">#${esc(t.name)}</span>
                 <span class="tag-capsule-hrs">${fmtCompactAxis(t.minutes)}</span>
               </span>
             `;
@@ -764,60 +955,141 @@
   }
 
   /* ================= 2. MONTHLY VIEW ================= */
-  function buildMonthCalendarHtml(days) {
+  function groupDayBreakdownByLegend(day, top5Ids) {
+    const list = [];
+    let otherMins = 0;
+    for (const s of (day.breakdown || [])) {
+      if (!s || s.minutes <= 0) continue;
+      if (top5Ids.has(s.id)) {
+        list.push({ key: s.id, minutes: s.minutes, colorIndex: s.colorIndex });
+      } else {
+        otherMins += s.minutes;
+      }
+    }
+    if (otherMins > 0) {
+      list.push({ key: '__other__', minutes: otherMins, colorIndex: 5 });
+    }
+    return list;
+  }
+
+  function computeMonthHeatLevelMeta(days) {
+    const pastDays = (days || []).filter(d => !d.isFuture);
+    const nonZero = pastDays.map(d => d.totalMinutes || 0).filter(m => m > 0).sort((a, b) => a - b);
+
+    let t1 = 30, t2 = 90, t3 = 180;
+    if (nonZero.length > 0) {
+      const q = p => {
+        const idx = (nonZero.length - 1) * p;
+        const lo = Math.floor(idx);
+        const hi = Math.ceil(idx);
+        return lo === hi ? nonZero[lo] : nonZero[lo] + (nonZero[hi] - nonZero[lo]) * (idx - lo);
+      };
+      t1 = Math.max(15, q(0.28));
+      t2 = Math.max(t1 + 15, q(0.58));
+      t3 = Math.max(t2 + 20, q(0.84));
+    }
+
+    const counts = [0, 0, 0, 0, 0];
+    const minsByLv = [[], [], [], [], []];
+    pastDays.forEach(d => {
+      const lv = Math.max(0, Math.min(4, d.level || 0));
+      counts[lv]++;
+      if (d.totalMinutes > 0) minsByLv[lv].push(d.totalMinutes);
+    });
+
+    const fmtRange = (lv, fallbackText) => {
+      const arr = minsByLv[lv];
+      if (!arr || arr.length === 0) return fallbackText;
+      const mn = Math.min(...arr);
+      const mx = Math.max(...arr);
+      return mn === mx ? fmtDurationInline(mn) : `${fmtCompactAxis(mn)} – ${fmtCompactAxis(mx)}`;
+    };
+
+    const r1 = Math.round(t1), r2 = Math.round(t2), r3 = Math.round(t3);
+    return [
+      { level: 0, title: '未游玩', range: '0 分钟', count: counts[0] },
+      { level: 1, title: 'L1 · 轻度推作', range: fmtRange(1, `≤ ${fmtCompactAxis(r1)}`), count: counts[1] },
+      { level: 2, title: 'L2 · 常规游玩', range: fmtRange(2, `${fmtCompactAxis(r1)} – ${fmtCompactAxis(r2)}`), count: counts[2] },
+      { level: 3, title: 'L3 · 深度沉浸', range: fmtRange(3, `${fmtCompactAxis(r2)} – ${fmtCompactAxis(r3)}`), count: counts[3] },
+      { level: 4, title: 'L4 · 峰值畅玩', range: fmtRange(4, `> ${fmtCompactAxis(r3)}`), count: counts[4] }
+    ];
+  }
+
+  function buildMonthCalendarHtml(days, games) {
     const wHeads = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-      .map(w => `<div class="month-cal-head">${w}</div>`).join('');
+      .map((w, i) => `<div class="month-cal-head${i >= 5 ? ' is-weekend' : ''}">${w}</div>`).join('');
 
     const leadPads = days.length > 0 ? days[0].weekdayIndex : 0;
+    const totalRows = Math.max(4, Math.ceil((leadPads + days.length) / 7));
+    const totalSlots = totalRows * 7;
+    const trailPads = Math.max(0, totalSlots - leadPads - days.length);
+
     const padStartHtml = Array.from({ length: leadPads }, () => `<div class="month-cal-cell is-pad"></div>`).join('');
+    const padEndHtml = Array.from({ length: trailPads }, () => `<div class="month-cal-cell is-pad"></div>`).join('');
+
+    const top5Ids = new Set((games || []).slice(0, 5).map(g => g.id));
 
     const cellsHtml = days.map((d, idx) => {
+      const isActive = !d.isFuture && d.totalMinutes > 0;
+      const heatLvl = d.isFuture ? 0 : (d.level || 0);
+      const grouped = isActive ? groupDayBreakdownByLegend(d, top5Ids) : [];
+      const leadColor = grouped.length > 0
+        ? (PALETTE_VARS[grouped[0].colorIndex] || PALETTE_VARS[5])
+        : '';
+
       const cls = [
         'month-cal-cell',
-        `heat-lvl-${d.level}`,
-        d.isFuture ? 'is-future' : '',
+        d.isFuture ? 'is-future' : `cal-heat-lvl-${heatLvl}`,
+        isActive ? 'is-active-day' : '',
         d.isToday ? 'is-today' : ''
       ].filter(Boolean).join(' ');
 
-      const hrsTag = d.totalMinutes > 0 ? fmtCompactAxis(d.totalMinutes) : '';
-      const pipsHtml = (d.breakdown && d.breakdown.length > 0)
-        ? `<span class="cal-day-pips">` + d.breakdown.slice(0, 4).map(s => `<span class="cal-pip" style="background:${PALETTE_VARS[s.colorIndex] || PALETTE_VARS[5]}"></span>`).join('') + `</span>`
-        : `<span></span>`;
+      const hrsTag = isActive ? fmtCompactAxis(d.totalMinutes) : '';
+      const pipsHtml = grouped.length > 0
+        ? `<span class="cal-day-pips">` + grouped.slice(0, 3).map(seg =>
+            `<span class="cal-pip" data-seg-key="${esc(seg.key)}" style="background:${PALETTE_VARS[seg.colorIndex] || PALETTE_VARS[5]}"></span>`
+          ).join('') + `</span>`
+        : '';
+      const styleAttr = leadColor ? ` style="--cell-lead-color:${leadColor}"` : '';
+
       return `
-        <div class="${cls}" data-tt-idx="${idx}">
-          <span class="cal-day-num">${d.dayOfMonth}</span>
-          <div class="cal-day-foot">
+        <div class="${cls}"${styleAttr} data-tt-idx="${idx}" data-cal-level="${d.isFuture ? -1 : heatLvl}" data-default-hrs="${esc(hrsTag)}">
+          <span class="cal-day-left">
+            <span class="cal-day-num">${d.dayOfMonth}</span>
+            ${d.isToday ? '<span class="cal-today-dot" title="今日"></span>' : ''}
+          </span>
+          <span class="cal-day-right">
             ${pipsHtml}
-            <span class="cal-day-hrs">${esc(hrsTag)}</span>
-          </div>
+            ${hrsTag ? `<span class="cal-day-hrs">${esc(hrsTag)}</span>` : ''}
+          </span>
         </div>
       `;
     }).join('');
 
     return `
-      <div class="month-cal-grid">
-        ${wHeads}
-        ${padStartHtml}
-        ${cellsHtml}
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
-        <span style="font-size:11.5px;color:var(--text-muted)">悬停任意日期方块可检视当日各作品时长明细</span>
-        <div class="heatmap-scale-legend">
-          <span>少</span>
-          <span class="heatmap-scale-box heat-lvl-0"></span>
-          <span class="heatmap-scale-box heat-lvl-1"></span>
-          <span class="heatmap-scale-box heat-lvl-2"></span>
-          <span class="heatmap-scale-box heat-lvl-3"></span>
-          <span class="heatmap-scale-box heat-lvl-4"></span>
-          <span>多</span>
+      <div class="month-cal-wrap">
+        <div class="month-cal-weekdays">${wHeads}</div>
+        <div class="month-cal-body${totalRows >= 6 ? ' is-6-rows' : ''}" id="monthCalBody" style="--cal-rows:${totalRows}">
+          ${padStartHtml}
+          ${cellsHtml}
+          ${padEndHtml}
         </div>
       </div>
     `;
   }
 
+  function resolveMonthWeekAnchor(viewAnchor, w) {
+    if (w && w.anchor) return w.anchor;
+    const ym = /^(\d{4})-(\d{2})$/.exec(String(viewAnchor || ''));
+    const sub = /^(\d{1,2})\.(\d{1,2})/.exec(String((w && w.sublabel) || ''));
+    if (!ym || !sub) return '';
+    return getMondayIsoFromParts(Number(ym[1]), Number(sub[1]), Number(sub[2]));
+  }
+
   function renderMonthView(view) {
     const hero = view.heroGame;
     const runnerUps = view.games.slice(1);
+    const maxAllowedWeek = (state.activityIndex && state.activityIndex.currentWeekMonday) || getDefaultAnchor('week') || '9999-12-31';
 
     // Mini bars for W1..W5 & Mon..Sun (Baseline-aligned free-standing bars, no full-height gray tubes)
     const maxWeekMins = Math.max(1, ...(view.monthWeeks || []).map(w => w.minutes));
@@ -826,8 +1098,13 @@
       const barInner = w.minutes > 0
         ? `<div class="mini-bar-riser" style="height:${hPct}%"><span class="mini-bar-val">${esc(fmtCompactAxis(w.minutes))}</span><div class="mini-bar-fill"></div></div>`
         : `<div class="mini-bar-zero"></div>`;
+      const weekAnchor = resolveMonthWeekAnchor(view.anchor, w);
+      const canDrill = !!(weekAnchor && weekAnchor <= maxAllowedWeek);
+      const ttText = `${w.label} (${w.sublabel}) · ${fmtDurationInline(w.minutes)} (${w.activeDays}天活跃)`;
       return `
-        <div class="mini-bar-item ${w.isPeak ? 'is-peak' : ''}" data-mini-tt="${esc(`${w.label} (${w.sublabel}) · ${fmtDurationInline(w.minutes)} (${w.activeDays}天活跃)`)}">
+        <div class="mini-bar-item ${w.isPeak ? 'is-peak' : ''} ${canDrill ? 'is-drillable' : ''}"
+             data-mini-tt="${esc(ttText)}"
+             ${canDrill ? `data-mini-hint="点击跳转对应自然周周报" data-drill-week="${esc(weekAnchor)}"` : ''}>
           ${barInner}
           <span class="mini-bar-lbl">${esc(w.label)}</span>
         </div>
@@ -878,22 +1155,37 @@
         `).join('') + (overflowAddedCount > 0 ? `<div class="added-chip" style="padding:4px 10px;color:var(--text-muted);font-size:11px">+${overflowAddedCount} 部更多</div>` : '') + `</div>`
       : `<div style="font-size:12px;color:var(--text-muted)">本月暂未购入或登记新作品</div>`;
 
+    const isCalendar = state.monthChartStyle === 'calendar';
+    const monthPeakMins = Math.max(0, ...(view.days || []).filter(d => !d.isFuture).map(d => d.totalMinutes || 0));
+    const levelMeta = computeMonthHeatLevelMeta(view.days);
+    const monthChartRightFooter = isCalendar
+      ? ''
+      : `<span class="chart-footer-hint">悬停柱体查看当日明细</span>`;
+
     els.bentoStage.innerHTML = `
-      <!-- Row 1 (12 Cols): Daily Stacked Bar Chart / Calendar Heatmap Toggle -->
-      <section class="bento-card col-12">
+      <!-- Row 1 (12 Cols): Daily Stacked Bar Chart / Calendar Heatmap Toggle (Strict Equal Height!) -->
+      <section class="bento-card col-12" id="monthChartCard">
         <div class="card-header">
           <div class="card-title-wrap">
             <h2 class="card-title">当月每日足迹</h2>
             <span class="card-subtitle">全月 ${view.days.length} 天游玩密度与主力作品构成</span>
           </div>
           <div class="mini-segmented" role="tablist" aria-label="月度图表视图切换">
-            <button type="button" class="mini-seg-btn ${state.monthChartStyle === 'bars' ? 'is-active' : ''}" data-month-chart="bars">堆叠柱状图</button>
-            <button type="button" class="mini-seg-btn ${state.monthChartStyle === 'calendar' ? 'is-active' : ''}" data-month-chart="calendar">月历热力图</button>
+            <button type="button" class="mini-seg-btn ${!isCalendar ? 'is-active' : ''}" data-month-chart="bars">堆叠柱状图</button>
+            <button type="button" class="mini-seg-btn ${isCalendar ? 'is-active' : ''}" data-month-chart="calendar">月历热力图</button>
           </div>
         </div>
-        ${state.monthChartStyle === 'calendar'
-          ? buildMonthCalendarHtml(view.days)
-          : buildStackedBarsHtml(view.days, view.games, true)}
+        <div class="month-chart-shell">
+          <div class="month-chart-stage">
+            ${isCalendar
+              ? buildMonthCalendarHtml(view.days, view.games)
+              : buildStackedBarsHtml(view.days, view.games, true, true)}
+          </div>
+          <div class="month-chart-footer">
+            ${buildGameLegendHtml(view.games, true, isCalendar)}
+            ${monthChartRightFooter}
+          </div>
+        </div>
       </section>
 
       <!-- Row 2 (12 Cols): Monthly Hero + Unified Game Ranking (Tight natural height, zero empty void at any game count!) -->
@@ -962,14 +1254,14 @@
         <div class="card-header">
           <div class="card-title-wrap">
             <h2 class="card-title">月内节奏与星期习惯</h2>
-            <span class="card-subtitle">W1–W${(view.monthWeeks || []).length} 周推进走势与周一至周日分布对比</span>
+            <span class="card-subtitle">W1–W${(view.monthWeeks || []).length} 周推进走势（点击周柱跳转周报）与周一至周日分布对比</span>
           </div>
         </div>
         <div class="dual-rhythm-split is-horizontal">
           <div>
             <div class="mini-section-label">
               <span>月内按周推进</span>
-              <span>峰值高亮</span>
+              <span>点击周柱进周报</span>
             </div>
             <div class="mini-bars-row">${weeksMiniHtml}</div>
           </div>
@@ -1023,19 +1315,168 @@
     `;
 
     applyAmbientGlow(document.getElementById('monthHeroCard'), hero.coverUrl || hero.headerUrl);
-    bindTooltipTargets(els.bentoStage, idx => buildDayTooltipHtml(view.days[idx]));
+    bindTooltipTargets(els.bentoStage, idx => buildDayTooltipHtml(view.days[idx], monthPeakMins));
 
     els.bentoStage.querySelectorAll('[data-month-chart]').forEach(btn => {
       btn.addEventListener('click', () => {
         const style = btn.getAttribute('data-month-chart');
         if (style && style !== state.monthChartStyle) {
           state.monthChartStyle = style;
+          state.lockedLegendKey = null;
+          saveMonthChartStyle(style, true);
           renderCurrentView();
         }
       });
     });
 
+    if (isCalendar) {
+      bindMonthCalendarLinkage(view, levelMeta);
+    }
+
+    els.bentoStage.querySelectorAll('[data-drill-week]').forEach(el => {
+      el.addEventListener('click', () => {
+        const anchor = el.getAttribute('data-drill-week');
+        if (anchor) {
+          requestPeriod('week', anchor);
+        }
+      });
+    });
+
     bindSimpleMiniTooltips(els.bentoStage);
+  }
+
+  function bindMonthCalendarLinkage(view, levelMeta) {
+    const calBody = document.getElementById('monthCalBody');
+    const chartCard = document.getElementById('monthChartCard');
+    const legendEl = chartCard ? chartCard.querySelector('.chart-legend') : null;
+    const scaleEl = document.getElementById('monthHeatScale');
+    if (!calBody || !chartCard) return;
+
+    const top5Ids = new Set((view.games || []).slice(0, 5).map(g => g.id));
+    const dayKeyMins = (view.days || []).map(d => {
+      const m = new Map();
+      if (!d.isFuture && d.breakdown) {
+        for (const s of d.breakdown) {
+          const k = top5Ids.has(s.id) ? s.id : '__other__';
+          m.set(k, (m.get(k) || 0) + (s.minutes || 0));
+        }
+      }
+      return m;
+    });
+
+    const cells = Array.from(calBody.querySelectorAll('.month-cal-cell[data-tt-idx]'));
+    const legendItems = legendEl ? Array.from(legendEl.querySelectorAll('.legend-item[data-legend-key]')) : [];
+    const scaleBoxes = scaleEl ? Array.from(scaleEl.querySelectorAll('.cal-scale-box[data-heat-level]')) : [];
+
+    // Validate locked key still exists in current month
+    if (state.lockedLegendKey && !legendItems.some(el => el.getAttribute('data-legend-key') === state.lockedLegendKey)) {
+      state.lockedLegendKey = null;
+    }
+
+    let hoverGameKey = null;
+    let hoverLevel = null;
+
+    function applyFilterState() {
+      const activeGameKey = hoverGameKey || state.lockedLegendKey;
+
+      // Update legend active/locked visual state
+      if (legendEl) {
+        legendEl.classList.toggle('has-active-filter', !!activeGameKey);
+      }
+      legendItems.forEach(item => {
+        const k = item.getAttribute('data-legend-key');
+        item.classList.toggle('is-active-filter', !!activeGameKey && k === activeGameKey);
+        item.classList.toggle('is-locked', !!state.lockedLegendKey && k === state.lockedLegendKey);
+      });
+
+      scaleBoxes.forEach(box => {
+        const lv = Number(box.getAttribute('data-heat-level'));
+        box.classList.toggle('is-active', hoverLevel !== null && lv === hoverLevel);
+      });
+
+      // Reset cell states
+      calBody.classList.remove('is-filtering-game', 'is-filtering-level');
+      cells.forEach(cell => {
+        cell.classList.remove('is-filter-match');
+        const hrsEl = cell.querySelector('.cal-day-hrs');
+        if (hrsEl) {
+          hrsEl.textContent = cell.getAttribute('data-default-hrs') || '';
+        }
+        cell.querySelectorAll('.cal-pip').forEach(pip => pip.classList.remove('is-seg-match'));
+      });
+
+      // Game legend filter (hover or click-locked)
+      if (activeGameKey) {
+        calBody.classList.add('is-filtering-game');
+        cells.forEach(cell => {
+          const idx = Number(cell.getAttribute('data-tt-idx'));
+          const gm = dayKeyMins[idx];
+          const mins = gm ? (gm.get(activeGameKey) || 0) : 0;
+          if (mins > 0) {
+            cell.classList.add('is-filter-match');
+            const hrsEl = cell.querySelector('.cal-day-hrs');
+            if (hrsEl) {
+              hrsEl.textContent = fmtCompactAxis(mins);
+            }
+            cell.querySelectorAll(`.cal-pip[data-seg-key="${CSS.escape(activeGameKey)}"]`).forEach(pip => {
+              pip.classList.add('is-seg-match');
+            });
+          }
+        });
+      }
+    }
+
+    legendItems.forEach(item => {
+      const key = item.getAttribute('data-legend-key');
+      item.addEventListener('mouseenter', () => {
+        hoverGameKey = key;
+        applyFilterState();
+      });
+      item.addEventListener('mouseleave', () => {
+        if (hoverGameKey === key) hoverGameKey = null;
+        applyFilterState();
+      });
+      item.addEventListener('click', evt => {
+        evt.stopPropagation();
+        state.lockedLegendKey = state.lockedLegendKey === key ? null : key;
+        applyFilterState();
+      });
+    });
+
+    scaleBoxes.forEach(box => {
+      const lv = Number(box.getAttribute('data-heat-level'));
+      const meta = levelMeta[lv];
+      box.addEventListener('mouseenter', () => {
+        hoverLevel = lv;
+        applyFilterState();
+        if (meta) {
+          showTooltipAboveAnchor(box, `
+            <div class="tt-head" style="margin-bottom:4px;padding-bottom:4px">
+              <span class="tt-date">${esc(meta.title)}</span>
+              <span class="tt-total">${esc(meta.range)}</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-secondary)">本月符合该档位：<strong style="color:var(--text-primary)">${meta.count} 天</strong></div>
+          `);
+        }
+      });
+      box.addEventListener('mouseleave', () => {
+        if (hoverLevel === lv) hoverLevel = null;
+        hideTooltip();
+        applyFilterState();
+      });
+    });
+
+    // Clicking empty area inside chart card unlocks legend selection
+    chartCard.addEventListener('click', evt => {
+      if (!state.lockedLegendKey) return;
+      if (evt.target.closest('.legend-item[data-legend-key]')) return;
+      state.lockedLegendKey = null;
+      applyFilterState();
+    });
+
+    if (state.lockedLegendKey) {
+      applyFilterState();
+    }
   }
 
   /* ================= 3. YEAR IN REVIEW (ANNUAL ALMANAC) ================= */
@@ -1122,8 +1563,9 @@
       const barBody = m.minutes > 0
         ? `<div class="m12-riser" style="height:${hPct}%"><span class="m12-val">${esc(valText)}</span><div class="m12-fill"></div></div>`
         : `<div class="m12-zero"></div>`;
+      const isDrillable = m.minutes > 0;
       return `
-        <div class="m12-col ${m.isPeak ? 'is-peak' : ''}" data-month-idx="${idx}">
+        <div class="m12-col ${m.isPeak ? 'is-peak' : ''} ${isDrillable ? 'is-drillable' : ''}" data-month-idx="${idx}">
           ${barBody}
           <span class="m12-lbl">${esc(m.label)}</span>
         </div>
@@ -1224,8 +1666,8 @@
         </div>
         <div class="tag-cloud">
           ${capsuleTags.map((t, idx) => `
-            <span class="tag-capsule ${idx < 3 ? 'is-top' : ''}">
-              <span>#${esc(t.name)}</span>
+            <span class="tag-capsule ${idx < 3 ? 'is-top' : ''}" title="#${esc(t.name)}">
+              <span class="tag-capsule-label">#${esc(t.name)}</span>
               <span class="tag-capsule-hrs">${fmtCompactAxis(t.minutes)}</span>
             </span>
           `).join('')}
@@ -1236,7 +1678,7 @@
     els.bentoStage.innerHTML = `
       <!-- 1. Annual Editorial Masthead (Narrates the Whole Year; visually distinct from Poster Gallery below!) -->
       <section class="bento-card col-12 year-masthead has-ambient-glow" id="yearMastheadCard">
-        ${backdropUrl ? `<div class="year-masthead-backdrop" style="background-image:url('${esc(backdropUrl)}')"></div>` : ''}
+        ${backdropUrl ? `<div class="year-masthead-backdrop" style="background-image:url('${esc(safeCssUrl(backdropUrl))}')"></div>` : ''}
         <div>
           <div class="year-watermark-row">
             <span class="year-big-num">${esc(view.anchor)}</span>
@@ -1286,7 +1728,7 @@
         <div class="card-header" style="margin-bottom:0">
           <div class="card-title-wrap">
             <h2 class="card-title">12 个月游玩趋势</h2>
-            <span class="card-subtitle">高亮全年峰值月份，悬停查看各月代表作</span>
+            <span class="card-subtitle">高亮全年峰值月份，点击有记录月份柱体可直达该月月报</span>
           </div>
           <span class="kpi-subtle-tag">峰值：${esc(ms.peakMonthLabel || '—')}</span>
         </div>
@@ -1377,10 +1819,11 @@
 
     bindTooltipTargets(els.bentoStage, idx => buildDayTooltipHtml(view.days[idx]));
 
-    // Bind 12-month bar tooltips
+    // Bind 12-month bar tooltips & click drill-down to Month view
     els.bentoStage.querySelectorAll('[data-month-idx]').forEach(el => {
+      const idx = Number(el.getAttribute('data-month-idx'));
+      const m = view.months[idx];
       el.addEventListener('mouseenter', evt => {
-        const m = view.months[Number(el.getAttribute('data-month-idx'))];
         if (!m) return;
         const html = `
           <div class="tt-head">
@@ -1391,11 +1834,18 @@
             <div>活跃天数：<strong style="color:var(--text-primary)">${m.activeDays} 天</strong> · 涉猎 <strong style="color:var(--text-primary)">${m.gamesCount} 部</strong></div>
             ${m.topGameTitle ? `<div>当月主打：<strong style="color:var(--text-primary)">《${esc(m.topGameTitle)}》</strong></div>` : ''}
           </div>
+          ${m.minutes > 0 ? `<div class="tt-hint">点击跳转 ${esc(view.anchor)} 年 ${m.month} 月月报</div>` : ''}
         `;
         showTooltip(evt, html);
       });
       el.addEventListener('mousemove', positionTooltip);
       el.addEventListener('mouseleave', hideTooltip);
+      if (m && m.minutes > 0) {
+        el.addEventListener('click', () => {
+          const targetAnchor = `${view.anchor}-${String(m.month).padStart(2, '0')}`;
+          requestPeriod('month', targetAnchor);
+        });
+      }
     });
   }
 
@@ -1403,10 +1853,296 @@
     container.querySelectorAll('[data-mini-tt]').forEach(el => {
       el.addEventListener('mouseenter', evt => {
         const txt = el.getAttribute('data-mini-tt');
-        if (txt) showTooltip(evt, `<div style="font-weight:600">${esc(txt)}</div>`);
+        const hint = el.getAttribute('data-mini-hint');
+        if (txt) {
+          showTooltip(evt, `<div style="font-weight:600">${esc(txt)}</div>${hint ? `<div class="tt-hint">${esc(hint)}</div>` : ''}`);
+        }
       });
       el.addEventListener('mousemove', positionTooltip);
       el.addEventListener('mouseleave', hideTooltip);
+    });
+  }
+
+  /* ================= PERIOD QUICK-JUMP POPOVER ================= */
+  function syncPickerCursorFromCurrentView() {
+    const idx = state.activityIndex;
+    const fallbackY = idx ? idx.todayParts.y : new Date().getFullYear();
+    const fallbackM = idx ? idx.todayParts.m : (new Date().getMonth() + 1);
+    const view = state.currentView;
+
+    if (!view || !view.anchor) {
+      state.pickerCursorYear = fallbackY;
+      state.pickerCursorMonth = fallbackM;
+      return;
+    }
+
+    if (view.mode === 'year') {
+      const y = Number(view.anchor);
+      state.pickerCursorYear = (y >= 2000 && y <= 2100) ? y : fallbackY;
+      state.pickerCursorMonth = fallbackM;
+    } else if (view.mode === 'month') {
+      const m = /^(\d{4})-(\d{2})$/.exec(view.anchor);
+      state.pickerCursorYear = m ? Number(m[1]) : fallbackY;
+      state.pickerCursorMonth = m ? Number(m[2]) : fallbackM;
+    } else {
+      const p = parseIsoDate(view.anchor);
+      if (p) {
+        // Use Thursday of the week so cross-month weeks open on their majority month
+        const mid = parseIsoDate(addDaysIso(view.anchor, 3)) || p;
+        state.pickerCursorYear = mid.y;
+        state.pickerCursorMonth = mid.m;
+      } else {
+        state.pickerCursorYear = fallbackY;
+        state.pickerCursorMonth = fallbackM;
+      }
+    }
+  }
+
+  function positionPeriodPicker() {
+    const pop = els.periodPicker;
+    const anchorEl = els.periodNav || els.navAnchorLabel;
+    if (!pop || !anchorEl || pop.hidden) return;
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const popW = popRect.width || 308;
+    let left = rect.left + (rect.width - popW) / 2;
+    left = Math.max(12, Math.min(left, window.innerWidth - popW - 12));
+    const top = Math.min(rect.bottom + 8, window.innerHeight - (popRect.height || 260) - 12);
+
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.max(12, Math.round(top))}px`;
+  }
+
+  function closePeriodPicker() {
+    if (!state.pickerOpen) return;
+    state.pickerOpen = false;
+    if (els.periodPicker) els.periodPicker.hidden = true;
+    if (els.navAnchorLabel) els.navAnchorLabel.setAttribute('aria-expanded', 'false');
+  }
+
+  function openPeriodPicker() {
+    if (!els.periodPicker || !state.currentView) return;
+    hideTooltip();
+    if (!state.activityIndex) rebuildActivityIndex(state.dataset);
+    syncPickerCursorFromCurrentView();
+    state.pickerOpen = true;
+    els.navAnchorLabel.setAttribute('aria-expanded', 'true');
+    renderPeriodPicker();
+    els.periodPicker.hidden = false;
+    positionPeriodPicker();
+  }
+
+  function togglePeriodPicker() {
+    if (state.pickerOpen) closePeriodPicker();
+    else openPeriodPicker();
+  }
+
+  function renderPeriodPicker() {
+    const pop = els.periodPicker;
+    if (!pop) return;
+    const idx = state.activityIndex;
+    if (!idx) return;
+
+    const mode = state.mode;
+    const currentAnchor = (state.currentView && state.currentView.anchor) || '';
+    const isCurrentPeriod = !!(state.currentView && state.currentView.isCurrentPeriod);
+
+    let bodyHtml = '';
+
+    if (mode === 'week') {
+      const y = state.pickerCursorYear;
+      const m = state.pickerCursorMonth;
+      const canNextMonth = (y < idx.todayParts.y) || (y === idx.todayParts.y && m < idx.todayParts.m);
+
+      const firstDayIso = toIsoDate(y, m, 1);
+      const firstMonday = getMondayIsoFromParts(y, m, 1);
+      const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+      const leadDays = firstDow === 0 ? 6 : firstDow - 1;
+      const numWeeks = Math.ceil((leadDays + daysInMonth) / 7);
+
+      const weekRowsHtml = [];
+      for (let row = 0; row < numWeeks; row++) {
+        const weekMon = addDaysIso(firstMonday, row * 7);
+        const weekMins = idx.weeklyMinutes.get(weekMon) || 0;
+        const isDisabled = weekMon > idx.currentWeekMonday;
+        const isSelected = weekMon === currentAnchor;
+        const rowCls = [
+          'picker-week-row',
+          weekMins > 0 ? 'is-has-data' : '',
+          isSelected ? 'is-selected' : '',
+          isDisabled ? 'is-disabled' : ''
+        ].filter(Boolean).join(' ');
+
+        const dayCells = [];
+        for (let col = 0; col < 7; col++) {
+          const dIso = addDaysIso(weekMon, col);
+          const dp = parseIsoDate(dIso);
+          const dMins = idx.dailyMinutes.get(dIso) || 0;
+          const isOtherMonth = dp.m !== m;
+          const isFutureDay = dIso > idx.todayStr;
+          const isToday = dIso === idx.todayStr;
+          const dayCls = [
+            'picker-day',
+            dMins > 0 ? 'is-active-day' : 'is-empty-day',
+            isOtherMonth ? 'is-other-month' : '',
+            isFutureDay ? 'is-future-day' : '',
+            isToday ? 'is-today' : ''
+          ].filter(Boolean).join(' ');
+
+          dayCells.push(`
+            <span class="${dayCls}">
+              <span class="picker-day-num">${dp.d}</span>
+              <span class="picker-day-dot ${dMins > 0 ? '' : 'is-placeholder'}"></span>
+            </span>
+          `);
+        }
+
+        const weekSun = addDaysIso(weekMon, 6);
+        const rowTitle = isDisabled
+          ? '未来周期'
+          : `${weekMon.slice(5).replace('-', '.')} – ${weekSun.slice(5).replace('-', '.')} · ${weekMins > 0 ? fmtDurationInline(weekMins) : '无游玩记录'}`;
+
+        weekRowsHtml.push(`
+          <div class="${rowCls}" data-pick-anchor="${esc(weekMon)}" title="${esc(rowTitle)}" role="button" tabindex="${isDisabled ? '-1' : '0'}">
+            ${dayCells.join('')}
+          </div>
+        `);
+      }
+
+      bodyHtml = `
+        <div class="picker-head">
+          <button type="button" class="picker-nav-btn" data-picker-nav="prev-month" title="上个月" aria-label="上个月">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8L10 12.5" /></svg>
+          </button>
+          <span class="picker-title">${y} 年 ${m} 月</span>
+          <button type="button" class="picker-nav-btn" data-picker-nav="next-month" ${canNextMonth ? '' : 'disabled'} title="下个月" aria-label="下个月">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5" /></svg>
+          </button>
+        </div>
+        <div class="picker-wd-row">
+          <span class="picker-wd">一</span><span class="picker-wd">二</span><span class="picker-wd">三</span><span class="picker-wd">四</span><span class="picker-wd">五</span><span class="picker-wd">六</span><span class="picker-wd">日</span>
+        </div>
+        <div class="picker-week-list">${weekRowsHtml.join('')}</div>
+      `;
+    } else if (mode === 'month') {
+      const y = state.pickerCursorYear;
+      const canNextYear = y < idx.todayParts.y;
+      const cells = [];
+      for (let m = 1; m <= 12; m++) {
+        const mKey = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+        const mins = idx.monthlyMinutes.get(mKey) || 0;
+        const isFuture = mKey > idx.currentMonthKey;
+        const isSelected = mKey === currentAnchor;
+        const cls = [
+          'picker-cell-btn',
+          mins > 0 ? 'is-active' : 'is-empty',
+          isSelected ? 'is-selected' : ''
+        ].filter(Boolean).join(' ');
+        const subText = isFuture ? '未到来' : (mins > 0 ? fmtCompactAxis(mins) : '—');
+        cells.push(`
+          <button type="button" class="${cls}" data-pick-anchor="${esc(mKey)}" ${isFuture ? 'disabled' : ''}>
+            <span class="picker-cell-main">
+              ${mins > 0 && !isFuture ? '<span class="picker-day-dot"></span>' : ''}
+              <span>${m}月</span>
+            </span>
+            <span class="picker-cell-sub">${esc(subText)}</span>
+          </button>
+        `);
+      }
+
+      bodyHtml = `
+        <div class="picker-head">
+          <button type="button" class="picker-nav-btn" data-picker-nav="prev-year" title="上一年" aria-label="上一年">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8L10 12.5" /></svg>
+          </button>
+          <span class="picker-title">${y} 年</span>
+          <button type="button" class="picker-nav-btn" data-picker-nav="next-year" ${canNextYear ? '' : 'disabled'} title="下一年" aria-label="下一年">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5" /></svg>
+          </button>
+        </div>
+        <div class="picker-month-grid">${cells.join('')}</div>
+      `;
+    } else {
+      const years = idx.years && idx.years.length > 0 ? idx.years : [idx.todayParts.y];
+      const cells = years.map(y => {
+        const yKey = String(y);
+        const mins = idx.yearlyMinutes.get(y) || 0;
+        const isSelected = yKey === currentAnchor;
+        const cls = [
+          'picker-cell-btn',
+          mins > 0 ? 'is-active' : 'is-empty',
+          isSelected ? 'is-selected' : ''
+        ].filter(Boolean).join(' ');
+        const subText = mins > 0 ? fmtCompactAxis(mins) : '无记录';
+        return `
+          <button type="button" class="${cls}" data-pick-anchor="${esc(yKey)}">
+            <span class="picker-cell-main">
+              ${mins > 0 ? '<span class="picker-day-dot"></span>' : ''}
+              <span>${y}</span>
+            </span>
+            <span class="picker-cell-sub">${esc(subText)}</span>
+          </button>
+        `;
+      }).join('');
+
+      bodyHtml = `
+        <div class="picker-head">
+          <span class="picker-title">选择年份</span>
+          <span style="font-size:11px;color:var(--text-muted)">共 ${years.length} 个自然年</span>
+        </div>
+        <div class="picker-year-grid">${cells}</div>
+      `;
+    }
+
+    pop.innerHTML = bodyHtml;
+
+    pop.querySelectorAll('[data-picker-nav]').forEach(btn => {
+      btn.addEventListener('click', evt => {
+        evt.stopPropagation();
+        const act = btn.getAttribute('data-picker-nav');
+        if (act === 'prev-month') {
+          state.pickerCursorMonth -= 1;
+          if (state.pickerCursorMonth < 1) {
+            state.pickerCursorMonth = 12;
+            state.pickerCursorYear -= 1;
+          }
+          renderPeriodPicker();
+          positionPeriodPicker();
+        } else if (act === 'next-month') {
+          state.pickerCursorMonth += 1;
+          if (state.pickerCursorMonth > 12) {
+            state.pickerCursorMonth = 1;
+            state.pickerCursorYear += 1;
+          }
+          renderPeriodPicker();
+          positionPeriodPicker();
+        } else if (act === 'prev-year') {
+          state.pickerCursorYear -= 1;
+          renderPeriodPicker();
+          positionPeriodPicker();
+        } else if (act === 'next-year') {
+          state.pickerCursorYear += 1;
+          renderPeriodPicker();
+          positionPeriodPicker();
+        } else if (act === 'jump-current') {
+          closePeriodPicker();
+          requestPeriod(state.mode, getDefaultAnchor(state.mode));
+        }
+      });
+    });
+
+    pop.querySelectorAll('[data-pick-anchor]').forEach(item => {
+      item.addEventListener('click', evt => {
+        evt.stopPropagation();
+        if (item.classList.contains('is-disabled') || item.disabled) return;
+        const anchor = item.getAttribute('data-pick-anchor');
+        if (anchor) {
+          closePeriodPicker();
+          requestPeriod(state.mode, anchor);
+        }
+      });
     });
   }
 
@@ -1453,7 +2189,9 @@
   }
 
   function requestPeriod(mode, anchor) {
+    closePeriodPicker();
     state.expandedRanking = false;
+    state.lockedLegendKey = null;
     const targetAnchor = anchor || state.anchors[mode] || getDefaultAnchor(mode);
 
     if (postHostMessage({ type: 'requestPeriod', mode, anchor: targetAnchor })) {
@@ -1507,12 +2245,43 @@
     }
   });
 
-  els.btnCurrent.addEventListener('click', () => {
-    requestPeriod(state.mode, getDefaultAnchor(state.mode));
+  if (els.btnCurrent) {
+    els.btnCurrent.addEventListener('click', () => {
+      requestPeriod(state.mode, getDefaultAnchor(state.mode));
+    });
+  }
+
+  els.navAnchorLabel.addEventListener('click', evt => {
+    evt.stopPropagation();
+    togglePeriodPicker();
+  });
+
+  document.addEventListener('click', evt => {
+    if (!state.pickerOpen) return;
+    if (els.periodPicker && els.periodPicker.contains(evt.target)) return;
+    if (els.navAnchorLabel && els.navAnchorLabel.contains(evt.target)) return;
+    closePeriodPicker();
+  });
+
+  document.addEventListener('keydown', evt => {
+    if (evt.key === 'Escape') {
+      if (state.pickerOpen) {
+        closePeriodPicker();
+      } else if (state.lockedLegendKey) {
+        state.lockedLegendKey = null;
+        renderCurrentView();
+      }
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (state.pickerOpen) positionPeriodPicker();
   });
 
   els.btnRefresh.addEventListener('click', () => {
-    if (!postHostMessage({ type: 'refresh' })) {
+    closePeriodPicker();
+    const curAnchor = (state.currentView && state.currentView.anchor) || state.anchors[state.mode] || '';
+    if (!postHostMessage({ type: 'refresh', mode: state.mode, anchor: curAnchor })) {
       showToast('已同步最新本地游玩记录', 2200);
     } else {
       showToast('正在刷新游戏库数据…', 1600);
@@ -1520,13 +2289,27 @@
   });
 
   els.btnExport.addEventListener('click', async () => {
+    closePeriodPicker();
     if (!state.currentView || !window.PlayReportPoster) return;
+    if (!state.currentView.kpi || state.currentView.kpi.totalMinutes <= 0 || !state.currentView.games || state.currentView.games.length === 0) {
+      showToast('当前周期暂无游玩记录，切换至有记录周期后再导出长图', 3200);
+      return;
+    }
+    els.btnExport.classList.add('is-busy');
     els.btnExport.disabled = true;
     els.exportBtnText.textContent = '生成长图中…';
 
     try {
       const theme = getTheme();
-      const dataUrl = await window.PlayReportPoster.renderLongPosterPng(state.currentView, state.dataset, theme);
+      const dataUrl = await window.PlayReportPoster.renderLongPosterPng(
+        state.currentView,
+        state.dataset,
+        theme,
+        {
+          monthChartStyle: state.monthChartStyle,
+          calScheme: getCalScheme()
+        }
+      );
       const modeName = state.mode === 'week' ? '周报' : (state.mode === 'year' ? '年度年鉴' : '月报');
       const fileName = `PotatoVN-${modeName}-${state.currentView.anchor}.png`;
 
@@ -1538,11 +2321,13 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
+        els.btnExport.classList.remove('is-busy');
         els.btnExport.disabled = false;
         els.exportBtnText.textContent = '导出长图';
         showToast(`已生成高清总结长图：${fileName}`);
       }
     } catch (err) {
+      els.btnExport.classList.remove('is-busy');
       els.btnExport.disabled = false;
       els.exportBtnText.textContent = '导出长图';
       showToast(`生成长图失败：${err && err.message ? err.message : err}`, 5000);
@@ -1555,13 +2340,28 @@
 
     if (msg.type === 'bootstrap') {
       state.dataset = msg.dataset;
+      rebuildActivityIndex(msg.dataset);
       if (msg.dataset && msg.dataset.theme) {
         setTheme(msg.dataset.theme);
       }
+      if (!msg.isRefresh && msg.prefs && typeof msg.prefs === 'object') {
+        const hostStyle = msg.prefs.monthChartStyle;
+        const urlOverride = getUrlParam('monthChart');
+        if (!urlOverride && (hostStyle === 'bars' || hostStyle === 'calendar')) {
+          state.monthChartStyle = hostStyle;
+          saveMonthChartStyle(hostStyle, false);
+        }
+      }
       if (msg.dataset && msg.dataset.defaultAnchors) {
-        state.anchors.week = msg.dataset.defaultAnchors.weekStart;
-        state.anchors.month = msg.dataset.defaultAnchors.month;
-        state.anchors.year = String(msg.dataset.defaultAnchors.year);
+        if (!msg.isRefresh) {
+          state.anchors.week = msg.dataset.defaultAnchors.weekStart;
+          state.anchors.month = msg.dataset.defaultAnchors.month;
+          state.anchors.year = String(msg.dataset.defaultAnchors.year);
+        } else {
+          if (!state.anchors.week) state.anchors.week = msg.dataset.defaultAnchors.weekStart;
+          if (!state.anchors.month) state.anchors.month = msg.dataset.defaultAnchors.month;
+          if (!state.anchors.year) state.anchors.year = String(msg.dataset.defaultAnchors.year);
+        }
       }
       state.currentView = msg.initialView;
       renderCurrentView();
@@ -1571,7 +2371,9 @@
     } else if (msg.type === 'themeChanged') {
       setTheme(msg.theme);
     } else if (msg.type === 'exportResult') {
-      els.btnExport.disabled = false;
+      els.btnExport.classList.remove('is-busy');
+      const hasData = !!(state.currentView && state.currentView.kpi && state.currentView.kpi.totalMinutes > 0);
+      els.btnExport.disabled = !hasData;
       els.exportBtnText.textContent = '导出长图';
       if (msg.status === 'saved') {
         showToast(`总结长图已保存至：${msg.path}`, 5200);
@@ -1598,6 +2400,7 @@
       .then(r => r.ok ? r.json() : Promise.reject(new Error('未找到预览数据包')))
       .then(bundle => {
         state.dataset = bundle.dataset;
+        rebuildActivityIndex(bundle.dataset);
         state.previewViews = bundle.views || {};
         const params = new URLSearchParams(window.location.search);
         const qTheme = params.get('theme');
@@ -1611,7 +2414,7 @@
           state.anchors.month = bundle.dataset.defaultAnchors.month;
           state.anchors.year = String(bundle.dataset.defaultAnchors.year);
         }
-        const qMode = params.get('mode') || 'month';
+        const qMode = params.get('mode') || 'week';
         const qAnchor = params.get('anchor') || getDefaultAnchor(qMode);
         state.currentView = state.previewViews[`${qMode}:${qAnchor}`] || bundle.initialView;
         renderCurrentView();

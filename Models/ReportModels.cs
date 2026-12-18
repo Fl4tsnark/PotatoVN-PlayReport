@@ -155,7 +155,7 @@ public sealed class GameCatalogItemDto
 public sealed class PeriodViewPayloadDto
 {
     [JsonPropertyName("mode")]
-    public string Mode { get; init; } = "month"; // "week" | "month" | "year"
+    public string Mode { get; init; } = "week"; // "week" | "month" | "year"
 
     [JsonPropertyName("anchor")]
     public string Anchor { get; init; } = string.Empty; // "2026-12-14" | "2026-12" | "2026"
@@ -381,6 +381,9 @@ public sealed class LabelMinutesDto
 
     [JsonPropertyName("isPeak")]
     public bool IsPeak { get; init; }
+
+    [JsonPropertyName("anchor")]
+    public string? Anchor { get; init; }
 }
 
 public sealed class MonthBucketDto
