@@ -1,11 +1,9 @@
 using System.Runtime.Versioning;
 using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.WinApp.Base.Contracts;
-using GalgameManager.WinApp.Base.Contracts.PluginUi;
 using GalgameManager.WinApp.Base.Models;
 using GalgameManager.WinApp.Base.Models.Msgs;
 using GalgameManager.WinApp.Base.Models.Plugin;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using PotatoVN.PlayReport.UI;
 using Windows.Storage;
@@ -16,10 +14,11 @@ using Windows.Storage;
 
 namespace PotatoVN.PlayReport;
 
-public sealed class Plugin : IPlugin, IPluginSetting
+public sealed class Plugin : IPlugin
 {
     public static readonly Guid PluginId = new("dd9f9059-c2a6-46b2-ae96-d934801a4393");
     public const string SidebarButtonId = "potatovn-play-report-v1";
+    public const string PluginStoreName = "游玩报告 · 周报/月报/年报年鉴";
     public const string PluginDisplayName = "游玩报告";
 
     internal static IPotatoVnApi? HostApi { get; private set; }
@@ -31,8 +30,8 @@ public sealed class Plugin : IPlugin, IPluginSetting
     public PluginInfo Info { get; } = new()
     {
         Id = PluginId,
-        Name = PluginDisplayName,
-        Description = "周报 / 月报 / 年报三合一游玩统计与杂志感年鉴插件，支持双主题 Bento 视图、封面氛围光晕与高清总结长图导出。"
+        Name = PluginStoreName,
+        Description = "可视化回顾你的 Galgame 游玩足迹与偏好画像，支持一键导出高清总结长图。"
     };
 
     public Task InitializeAsync(IPotatoVnApi hostApi)
@@ -83,41 +82,6 @@ public sealed class Plugin : IPlugin, IPluginSetting
         });
 
         return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// CreateSettingUi is invoked on the UI thread when the user expands the plugin card in PotatoVN settings.
-    /// </summary>
-    public FrameworkElement CreateSettingUi()
-    {
-        var panel = new StackPanel
-        {
-            Spacing = 10,
-            Padding = new Thickness(4, 6, 4, 6)
-        };
-
-        var desc = new TextBlock
-        {
-            Text = "通过左侧导航栏「游玩报告」即可浏览周报、月报与年度年鉴，并一键导出高清总结长图。",
-            TextWrapping = TextWrapping.Wrap,
-            Opacity = 0.82
-        };
-
-        var openBtn = new Button
-        {
-            Content = "立即打开游玩报告"
-        };
-        openBtn.Click += (_, _) =>
-        {
-            if (HostApi is not null)
-            {
-                NavigateToReportPage(HostApi);
-            }
-        };
-
-        panel.Children.Add(desc);
-        panel.Children.Add(openBtn);
-        return panel;
     }
 
     public Task OnUninstallAsync(bool deleteData, Action<TimeSpan> extendWaitHandler, CancellationToken cts)
