@@ -18,7 +18,7 @@ public sealed class Plugin : IPlugin
 {
     public static readonly Guid PluginId = new("dd9f9059-c2a6-46b2-ae96-d934801a4393");
     public const string SidebarButtonId = "potatovn-play-report-v1";
-    public const string PluginStoreName = "游玩报告 · 周报/月报/年报/总览";
+    public const string PluginStoreName = "游玩报告 · 周/月/年/总览";
     public const string PluginDisplayName = "游玩报告";
 
     internal static IPotatoVnApi? HostApi { get; private set; }
@@ -31,7 +31,7 @@ public sealed class Plugin : IPlugin
     {
         Id = PluginId,
         Name = PluginStoreName,
-        Description = "统计 PotatoVN 游玩时长、热力图、会社与标签偏好，支持导出 2x PNG 总结长图"
+        Description = "可视化回顾你的 Galgame 游玩足迹与偏好画像，支持一键导出高清总结长图。"
     };
 
     public Task InitializeAsync(IPotatoVnApi hostApi)
@@ -126,7 +126,7 @@ public sealed class Plugin : IPlugin
             }
             catch
             {
-                // WebView2 helper process may release lock asynchronously; safe to ignore
+                // Ignore late file-lock errors during uninstall.
             }
         }
 

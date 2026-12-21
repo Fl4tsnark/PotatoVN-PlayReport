@@ -17,7 +17,7 @@
     <PluginId Condition="'$(PluginId)' == ''">dd9f9059-c2a6-46b2-ae96-d934801a4393</PluginId>
     <AssemblyName>A$(PluginId)</AssemblyName>
     <RootNamespace>PotatoVN.PlayReport</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>2.0.0</Version>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -28,6 +28,7 @@
 
     <EnableNamespaceStamping Condition="'$(EnableNamespaceStamping)' == ''">true</EnableNamespaceStamping>
     <PluginNamespaceToStamp>PotatoVN.PlayReport</PluginNamespaceToStamp>
+    <WebView2EnableCsWinRTProjection>false</WebView2EnableCsWinRTProjection>
   </PropertyGroup>
 
   <!-- Primary Mode: Official PotatoVN Submodule + NuGet WindowsAppSDK (GitHub Actions / Clean Clone / Vibe Coding) -->
@@ -57,10 +58,6 @@
       <HintPath>$(PotatoVnInstallDir)\Microsoft.WinUI.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="Microsoft.Web.WebView2.Core.Projection">
-      <HintPath>$(PotatoVnInstallDir)\Microsoft.Web.WebView2.Core.Projection.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <Reference Include="Microsoft.InteractiveExperiences.Projection">
       <HintPath>$(PotatoVnInstallDir)\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
       <Private>false</Private>
@@ -79,13 +76,9 @@
     <Compile Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
     <EmbeddedResource Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
     <PRIResource Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
-    <None Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
+    <None Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**;docs\**" />
     <Page Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
-    <Content Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Remove="PotatoVN\**;dist\**;artifacts\**;.packages\**;docs\**" />
   </ItemGroup>
 
   <!-- Official PotatoVN Plugin Namespace Isolation Stamping -->

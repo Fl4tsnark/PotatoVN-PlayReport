@@ -32,6 +32,23 @@ function Resolve-DotnetCli([string]$ExplicitPath) {
     throw "Could not find .NET 8/9/10 SDK. Install .NET 8+ SDK or pass -DotnetPath <path\to\dotnet.exe>."
 }
 
+function Remove-WebView2Dependencies($node) {
+    if ($null -eq $node) { return }
+    if ($node -is [System.Array]) {
+        foreach ($item in $node) { Remove-WebView2Dependencies $item }
+        return
+    }
+    if ($node -is [System.Management.Automation.PSCustomObject]) {
+        foreach ($property in @($node.PSObject.Properties)) {
+            if ($property.Name -like 'Microsoft.Web.WebView2*') {
+                $node.PSObject.Properties.Remove($property.Name)
+                continue
+            }
+            Remove-WebView2Dependencies $property.Value
+        }
+    }
+}
+
 $dotnetExe = Resolve-DotnetCli $DotnetPath
 $csproj = Join-Path $projectRoot 'PotatoVN.PlayReport.Plugin.csproj'
 $submoduleProj = Join-Path $projectRoot 'PotatoVN\GalgameManager.WinApp.Base\GalgameManager.WinApp.Base.csproj'
@@ -83,17 +100,22 @@ if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recu
 if (Test-Path -LiteralPath $distZipPath) { Remove-Item -LiteralPath $distZipPath -Force }
 if (Test-Path -LiteralPath $storeZipPath) { Remove-Item -LiteralPath $storeZipPath -Force }
 
-New-Item -ItemType Directory -Path (Join-Path $stageDir 'web') -Force | Out-Null
+New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 New-Item -ItemType Directory -Path $artifactsRoot -Force | Out-Null
 
 foreach ($ext in @('.dll', '.deps.json', '.pdb')) {
     $src = Join-Path $binDir ($asmName + $ext)
     if (Test-Path -LiteralPath $src) {
         Copy-Item -LiteralPath $src -Destination $stageDir -Force
+        if ($ext -eq '.deps.json') {
+            $stagedDeps = Join-Path $stageDir ($asmName + $ext)
+            $depsObject = Get-Content -LiteralPath $stagedDeps -Raw | ConvertFrom-Json
+            Remove-WebView2Dependencies $depsObject
+            $depsJson = ConvertTo-Json -InputObject $depsObject -Depth 100 -Compress
+            [System.IO.File]::WriteAllText($stagedDeps, $depsJson, [System.Text.UTF8Encoding]::new($false))
+        }
     }
 }
-
-Copy-Item -Path (Join-Path $projectRoot 'web\*') -Destination (Join-Path $stageDir 'web') -Recurse -Force
 
 Write-Host "[2/3] Creating root-level importable archives ..."
 Add-Type -AssemblyName System.IO.Compression
