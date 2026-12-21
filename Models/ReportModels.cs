@@ -116,7 +116,7 @@ public sealed class GameCatalogItemDto
     public string PlayStatus { get; init; } = "none";
 
     [JsonPropertyName("playStatusLabel")]
-    public string PlayStatusLabel { get; init; } = "未标记";
+    public string PlayStatusLabel { get; init; } = "未设置";
 
     [JsonPropertyName("myRate")]
     public int MyRate { get; init; }
@@ -155,10 +155,10 @@ public sealed class GameCatalogItemDto
 public sealed class PeriodViewPayloadDto
 {
     [JsonPropertyName("mode")]
-    public string Mode { get; init; } = "week"; // "week" | "month" | "year"
+    public string Mode { get; init; } = "week"; // "week" | "month" | "year" | "overview"
 
     [JsonPropertyName("anchor")]
-    public string Anchor { get; init; } = string.Empty; // "2026-12-14" | "2026-12" | "2026"
+    public string Anchor { get; init; } = string.Empty; // "2026-12-14" | "2026-12" | "2026" | "all"
 
     [JsonPropertyName("periodTitle")]
     public string PeriodTitle { get; init; } = string.Empty;
@@ -216,6 +216,10 @@ public sealed class PeriodViewPayloadDto
 
     [JsonPropertyName("milestones")]
     public AnnualMilestonesDto? Milestones { get; init; }
+
+    [JsonPropertyName("overview")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OverviewDetailDto? Overview { get; init; }
 }
 
 public sealed class PeriodKpiDto
@@ -302,7 +306,7 @@ public sealed class PeriodGameStatDto
     public string PlayStatus { get; init; } = "none";
 
     [JsonPropertyName("playStatusLabel")]
-    public string PlayStatusLabel { get; init; } = "未标记";
+    public string PlayStatusLabel { get; init; } = "未设置";
 
     [JsonPropertyName("completedInPeriod")]
     public bool CompletedInPeriod { get; init; }
@@ -525,4 +529,115 @@ public sealed class AnnualMilestonesDto
 
     [JsonPropertyName("newAddedCount")]
     public int NewAddedCount { get; init; }
+}
+
+public sealed class OverviewDetailDto
+{
+    [JsonPropertyName("spanYearsText")]
+    public string SpanYearsText { get; init; } = "生涯累计";
+
+    [JsonPropertyName("spanWatermark")]
+    public string SpanWatermark { get; init; } = "ALL TIME";
+
+    [JsonPropertyName("activeYearsCount")]
+    public int ActiveYearsCount { get; init; }
+
+    [JsonPropertyName("totalLibraryGames")]
+    public int TotalLibraryGames { get; init; }
+
+    [JsonPropertyName("playedGamesCount")]
+    public int PlayedGamesCount { get; init; }
+
+    [JsonPropertyName("completedGamesCount")]
+    public int CompletedGamesCount { get; init; }
+
+    [JsonPropertyName("loggedMinutesTotal")]
+    public int LoggedMinutesTotal { get; init; }
+
+    [JsonPropertyName("legacyUnloggedMinutes")]
+    public int LegacyUnloggedMinutes { get; init; }
+
+    [JsonPropertyName("earliestDate")]
+    public string? EarliestDate { get; init; }
+
+    [JsonPropertyName("firstGameTitle")]
+    public string? FirstGameTitle { get; init; }
+
+    [JsonPropertyName("timelineGranularity")]
+    public string TimelineGranularity { get; init; } = "year"; // "year" | "month"
+
+    [JsonPropertyName("timeline")]
+    public IReadOnlyList<OverviewTimelineBucketDto> Timeline { get; init; } = Array.Empty<OverviewTimelineBucketDto>();
+
+    [JsonPropertyName("milestones")]
+    public OverviewMilestonesDto Milestones { get; init; } = new();
+}
+
+public sealed class OverviewTimelineBucketDto
+{
+    [JsonPropertyName("key")]
+    public string Key { get; init; } = string.Empty;
+
+    [JsonPropertyName("label")]
+    public string Label { get; init; } = string.Empty;
+
+    [JsonPropertyName("sublabel")]
+    public string Sublabel { get; init; } = string.Empty;
+
+    [JsonPropertyName("minutes")]
+    public int Minutes { get; init; }
+
+    [JsonPropertyName("activeDays")]
+    public int ActiveDays { get; init; }
+
+    [JsonPropertyName("gamesCount")]
+    public int GamesCount { get; init; }
+
+    [JsonPropertyName("topGameTitle")]
+    public string? TopGameTitle { get; init; }
+
+    [JsonPropertyName("isPeak")]
+    public bool IsPeak { get; init; }
+
+    [JsonPropertyName("drillMode")]
+    public string DrillMode { get; init; } = "year"; // "year" | "month"
+
+    [JsonPropertyName("drillAnchor")]
+    public string DrillAnchor { get; init; } = string.Empty;
+}
+
+public sealed class OverviewMilestonesDto
+{
+    [JsonPropertyName("firstDateText")]
+    public string FirstDateText { get; init; } = "暂无记录";
+
+    [JsonPropertyName("firstGameTitle")]
+    public string FirstGameTitle { get; init; } = "—";
+
+    [JsonPropertyName("peakDayDate")]
+    public string PeakDayDate { get; init; } = "暂无记录";
+
+    [JsonPropertyName("peakDayMinutes")]
+    public int PeakDayMinutes { get; init; }
+
+    [JsonPropertyName("peakDayTopGame")]
+    public string PeakDayTopGame { get; init; } = "—";
+
+    [JsonPropertyName("peakPeriodKicker")]
+    public string PeakPeriodKicker { get; init; } = "最活跃年份";
+
+    [JsonPropertyName("peakPeriodLabel")]
+    public string PeakPeriodLabel { get; init; } = "暂无";
+
+    [JsonPropertyName("peakPeriodMinutes")]
+    public int PeakPeriodMinutes { get; init; }
+
+    [JsonPropertyName("peakPeriodSub")]
+    public string PeakPeriodSub { get; init; } = "—";
+
+    [JsonPropertyName("longestStreakDays")]
+    public int LongestStreakDays { get; init; }
+
+    [JsonPropertyName("longestStreakRange")]
+    public string LongestStreakRange { get; init; } = "暂无连续记录";
 }

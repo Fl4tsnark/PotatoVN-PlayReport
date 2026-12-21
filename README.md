@@ -1,44 +1,49 @@
 <div align="center">
   <img src="docs/images/icon.png" width="84" height="84" alt="PotatoVN 游玩报告" />
   <h1>PotatoVN 游玩报告</h1>
-  <p>周报 / 月报 / 年报三合一 · 个人 Galgame 游玩统计与视觉小说年鉴插件</p>
+  <p>面向 PotatoVN 的本地视觉小说游玩统计插件，提供周报、月报、年报与生涯总览四视图及 2x PNG 长图导出。纯本地离线运行，无外部网络请求。</p>
   <p>
+    <a href="https://github.com/Fl4tsnark/PotatoVN-PlayReport/releases"><img src="https://img.shields.io/github/v/release/Fl4tsnark/PotatoVN-PlayReport?style=flat-square&color=436EE8" alt="Release" /></a>
     <img src="https://img.shields.io/badge/PotatoVN-v1.10%2B-638FFF?style=flat-square" alt="PotatoVN v1.10+" />
     <img src="https://img.shields.io/badge/.NET-8.0%20WinUI%203-512BD4?style=flat-square" alt=".NET 8 WinUI 3" />
-    <img src="https://img.shields.io/badge/Offline-100%25%20Local-2F9E66?style=flat-square" alt="100% Local Offline" />
     <img src="https://img.shields.io/badge/License-MIT-D8A94B?style=flat-square" alt="MIT License" />
   </p>
 </div>
 
----
-
-## 功能亮点
-
-- **三合一周期视图**：自然周报（7 日作品堆叠分布）、月度报告（每日柱状图 / 月历热力图切换、周走势与星期习惯）、年度年鉴（53 周推作热力图、12 个月趋势与高光里程碑）。
-- **作品与偏好画像**：主打作品封面氛围光晕、年度 Top 海报墙、偏爱制作会社排行，以及自动过滤平台通用词后的高频题材 Tag 画像。
-- **真实统计口径**：区分「活跃日均」与「自然日均」（进行中周期不被未来日期稀释），所有占比条均严格映射真实时长比例。
-- **纯离线长图导出**：零外部网络请求、零隐私外传，内置离线排版引擎一键导出 `2x` 高清 PNG 总结长图，点击任意作品卡片可直达宿主详情页。
-
 ## 界面预览
 
-> 示例图基于公开全年龄作品封面与合成数据生成，不含任何个人游玩记录。
+> 示例图使用公开全年龄作品封面与合成数据渲染，不含个人游玩记录。
 
 | 自然周报（深色主题） | 自然周报（浅色主题） |
 | :---: | :---: |
-| ![周报深色](docs/images/weekly-brief-dark.png) | ![周报浅色](docs/images/weekly-brief-light.png) |
+| ![自然周报深色主题](docs/images/weekly-brief-dark.png) | ![自然周报浅色主题](docs/images/weekly-brief-light.png) |
 
-| 年度年鉴（完整长图） | 月度报告（完整长图） |
-| :---: | :---: |
-| ![年度导出长图](docs/images/exported-annual-poster.png) | ![月度导出长图](docs/images/exported-monthly-poster.png) |
+| 月度报告 2x 长图（月历热力图） | 年度年鉴 2x 长图 | 游玩总览 2x 长图 |
+| :---: | :---: | :---: |
+| ![月度报告 2x 长图](docs/images/exported-monthly-poster.png) | ![年度年鉴 2x 长图](docs/images/exported-annual-poster.png) | ![游玩总览 2x 长图](docs/images/exported-overview-poster.png) |
 
-## 安装方式
+## 功能
 
-- **插件商店安装（推荐）**：打开 PotatoVN → **插件 → 插件商店**，搜索 **「游玩报告」** 安装，完成后点击左侧导航栏入口即可使用。
-- **离线压缩包安装**：前往 **[Releases](../../releases)** 下载 `PotatoVN-PlayReport.pvnplugin.zip`，在 **插件 → 添加插件（本地压缩包）** 中导入。
+- **四维周期视图**：支持 `周报`、`月报`、`年报`、`总览` 切换。周报展示 7 日投入与平日/周末分布；月报支持每日柱状图与月历热力图切换（自动记住偏好）及周次/星期习惯；年报提供 53 周推作热力图、12 个月趋势与年度里程碑；总览汇总全库历史时长、历年演进与生涯里程碑。
+- **周期跳转与下钻**：顶栏内置周/月/年快速选择器与「回到当期」按钮；月报周柱、年报月柱与总览时间轴柱体均支持点击下钻至对应周期。
+- **作品殿堂与偏好画像**：月报、年报与总览采用「01 封面典藏卡 + 02–04 阶梯排行 + 05+ 双列目录」结构，同步统计主创会社占比与过滤通用词后的高频题材 Tag；点击任意作品卡片可跳转至 PotatoVN 详情页。
+- **真实统计口径**：区分「活跃日均」与「自然日均」，进行中周期按已过天数统计，不被未来日期稀释；状态标签与宿主原生定义（`在玩` / `玩过` / `搁置` / `抛弃` / `想玩` / `未设置`）保持一致。
+- **2x 离线长图导出**：内置 Canvas 排版引擎，四视图均可一键导出 `2x` 分辨率 PNG 总结长图（月报导出同步当前柱状图或月历热力图模式），并自动适配宿主深色与浅色主题。
 
-## 源码构建
+## 安装
 
-环境要求：Windows 10/11、.NET 8+ SDK、PowerShell。
+- **插件商店（推荐）**：打开 PotatoVN → `插件` → `插件商店`，搜索 **游玩报告** 安装，完成后点击左侧导航栏入口打开。
+- **本地压缩包导入**：前往 [Releases](https://github.com/Fl4tsnark/PotatoVN-PlayReport/releases) 下载 `PotatoVN-PlayReport.pvnplugin.zip`，在 `插件` → `添加插件（本地压缩包）` 中选择导入。
+
+## 说明与限制
+
+- 仅支持 Windows 10 / 11，需 PotatoVN v1.10+ 及系统 WebView2 运行时。
+- 插件仅读取本地游戏库与游玩日志，不修改宿主数据，不向外部服务器发送任何信息。
+- 仅记录总时长而无逐日日志的早期存档仅汇总至「总览」，不会反推计入单周或单月柱状图。
+
+## 本地构建
+
+环境要求：Windows 10 / 11、.NET 8+ SDK、PowerShell。
 
 ```powershell
 git clone --recurse-submodules https://github.com/Fl4tsnark/PotatoVN-PlayReport.git
@@ -46,8 +51,8 @@ cd PotatoVN-PlayReport
 powershell -ExecutionPolicy Bypass -File .\build-package.ps1
 ```
 
-构建产物位于 `artifacts\PotatoVN-PlayReport.pvnplugin.zip`（商店/本地导入包）与 `dist\PotatoVN-PlayReport\`（开发者模式加载目录）。
+构建完成后，商店/本地导入包生成于 `artifacts\PotatoVN-PlayReport.pvnplugin.zip`，开发者模式加载目录位于 `dist\PotatoVN-PlayReport\`。
 
-## 开源许可
+## 许可
 
 [MIT License](LICENSE)

@@ -133,6 +133,7 @@ public static class PlayReportAnalytics
         {
             "month" => BuildMonthView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder),
             "year" => BuildYearView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder),
+            "overview" => BuildOverviewView(games, today, coverUrlBuilder, headerUrlBuilder),
             _ => BuildWeekView(games, rawAnchor, today, coverUrlBuilder, headerUrlBuilder)
         };
     }
@@ -160,7 +161,7 @@ public static class PlayReportAnalytics
 
         var core = AggregateRange(games, monday, sunday, prevMonday, prevSunday, today, coverUrlBuilder, headerUrlBuilder);
 
-        string title = $"{monday.Month}月{monday.Day}日 – {sunday.Month}月{sunday.Day}日";
+        string title = $"{monday.Month} 月 {monday.Day} 日 – {sunday.Month} 月 {sunday.Day} 日";
         int isoWeek = ISOWeek.GetWeekOfYear(monday.ToDateTime(TimeOnly.MinValue));
         string subtitle = $"{monday.Year} 年第 {isoWeek} 周 · 周一至周日" + (isCurrent ? " · 本周进行中" : "");
 
@@ -318,6 +319,456 @@ public static class PlayReportAnalytics
             Tags = core.Tags.Take(14).ToList(),
             Milestones = milestones
         };
+    }
+
+    private static PeriodViewPayloadDto BuildOverviewView(
+        IReadOnlyList<RawGameSnapshot> games,
+        DateOnly today,
+        Func<Guid, bool, string?> coverUrlBuilder,
+        Func<Guid, bool, string?> headerUrlBuilder)
+    {
+        bool preferPersonalRating = games.Any(g => g.MyRate > 0);
+
+        int totalMinutes = 0;
+        int loggedMinutesTotal = 0;
+        int completedAllTimeCount = 0;
+        var perGameMinutes = new Dictionary<Guid, int>();
+        var perGameActiveDays = new Dictionary<Guid, int>();
+        var gameMap = new Dictionary<Guid, RawGameSnapshot>();
+        var perDayGameMinutes = new Dictionary<DateOnly, List<(Guid GameId, string Title, int Minutes)>>();
+
+        DateOnly? earliestPlayDate = null;
+        DateOnly? latestPlayDate = null;
+        DateOnly? earliestAddDate = null;
+        RawGameSnapshot? earliestAddedGame = null;
+        var activeYearsSet = new SortedSet<int>();
+
+        foreach (var g in games)
+        {
+            gameMap[g.Uuid] = g;
+            if (g.PlayTypeCode == 2) completedAllTimeCount++;
+
+            if (g.AddTime.HasValue)
+            {
+                DateOnly addDate = DateOnly.FromDateTime(g.AddTime.Value);
+                if (!earliestAddDate.HasValue || addDate < earliestAddDate.Value)
+                {
+                    earliestAddDate = addDate;
+                    earliestAddedGame = g;
+                }
+            }
+
+            int loggedSum = 0;
+            int activeDayCount = 0;
+            foreach (var (date, mins) in g.DailyMinutes)
+            {
+                if (mins <= 0) continue;
+                loggedSum += mins;
+                activeDayCount++;
+                activeYearsSet.Add(date.Year);
+
+                if (!earliestPlayDate.HasValue || date < earliestPlayDate.Value) earliestPlayDate = date;
+                if (!latestPlayDate.HasValue || date > latestPlayDate.Value) latestPlayDate = date;
+
+                if (!perDayGameMinutes.TryGetValue(date, out var list))
+                {
+                    list = new List<(Guid, string, int)>();
+                    perDayGameMinutes[date] = list;
+                }
+                list.Add((g.Uuid, g.Name, mins));
+            }
+
+            loggedMinutesTotal += loggedSum;
+            int effectiveMins = Math.Max(loggedSum, Math.Max(0, g.TotalPlayTimeMinutes));
+            if (effectiveMins > 0)
+            {
+                totalMinutes += effectiveMins;
+                perGameMinutes[g.Uuid] = effectiveMins;
+                perGameActiveDays[g.Uuid] = activeDayCount;
+            }
+        }
+
+        int legacyUnloggedMinutes = Math.Max(0, totalMinutes - loggedMinutesTotal);
+
+        var orderedGameIds = perGameMinutes
+            .OrderByDescending(kv => kv.Value)
+            .ThenByDescending(kv => perGameActiveDays.GetValueOrDefault(kv.Key))
+            .ThenBy(kv => gameMap[kv.Key].Name, StringComparer.CurrentCulture)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        var rankedGames = new List<PeriodGameStatDto>(orderedGameIds.Count);
+        for (int i = 0; i < orderedGameIds.Count; i++)
+        {
+            Guid id = orderedGameIds[i];
+            var g = gameMap[id];
+            int mins = perGameMinutes[id];
+            (double? ratingVal, bool isPersonal) = ResolveGameRating(g, preferPersonalRating);
+
+            rankedGames.Add(new PeriodGameStatDto
+            {
+                Rank = i + 1,
+                Id = id.ToString("N"),
+                Title = g.Name,
+                Subtitle = BuildSubtitle(g.Name, g.OriginalName, g.ChineseName),
+                Developer = string.IsNullOrWhiteSpace(g.Developer) ? "未知会社" : g.Developer,
+                CoverUrl = coverUrlBuilder(id, !string.IsNullOrWhiteSpace(g.CoverImagePath)),
+                HeaderUrl = headerUrlBuilder(id, !string.IsNullOrWhiteSpace(g.HeaderImagePath)),
+                Minutes = mins,
+                ActiveDays = perGameActiveDays.GetValueOrDefault(id),
+                ShareRatio = totalMinutes > 0 ? Math.Round(mins / (double)totalMinutes, 4) : 0,
+                PlayStatus = MapStatusCode(g.PlayTypeCode),
+                PlayStatusLabel = MapStatusLabel(g.PlayTypeCode),
+                CompletedInPeriod = false,
+                RatingValue = ratingVal,
+                RatingIsPersonal = isPersonal,
+                ColorIndex = i < 5 ? i : 5
+            });
+        }
+
+        // Lifetime daily metrics: active days, weekday habits, longest streak, peak day, first game
+        int[] weekdayMinutes = new int[7];
+        int[] weekdayActiveDays = new int[7];
+        int activeDays = perDayGameMinutes.Count;
+
+        int bestStreak = 0;
+        DateOnly bestStreakStart = default;
+        DateOnly bestStreakEnd = default;
+
+        DateOnly? peakDayDate = null;
+        int peakDayMins = 0;
+        string peakDayTopGame = "—";
+
+        var sortedDates = perDayGameMinutes.Keys.OrderBy(d => d).ToList();
+        int curStreak = 0;
+        DateOnly curStreakStart = default;
+        DateOnly prevDate = default;
+
+        foreach (var d in sortedDates)
+        {
+            var slices = perDayGameMinutes[d];
+            int daySum = 0;
+            string topTitle = "—";
+            int topMins = -1;
+            foreach (var s in slices)
+            {
+                daySum += s.Minutes;
+                if (s.Minutes > topMins)
+                {
+                    topMins = s.Minutes;
+                    topTitle = s.Title;
+                }
+            }
+
+            if (daySum <= 0) continue;
+
+            int wd = GetMondayZeroIndex(d.DayOfWeek);
+            weekdayMinutes[wd] += daySum;
+            weekdayActiveDays[wd]++;
+
+            if (daySum > peakDayMins)
+            {
+                peakDayMins = daySum;
+                peakDayDate = d;
+                peakDayTopGame = topTitle;
+            }
+
+            if (curStreak == 0 || d.DayNumber != prevDate.DayNumber + 1)
+            {
+                curStreak = 1;
+                curStreakStart = d;
+            }
+            else
+            {
+                curStreak++;
+            }
+            prevDate = d;
+
+            if (curStreak > bestStreak)
+            {
+                bestStreak = curStreak;
+                bestStreakStart = curStreakStart;
+                bestStreakEnd = d;
+            }
+        }
+
+        int peakWeekdayMins = weekdayMinutes.Max();
+        var weekdays = new List<LabelMinutesDto>(7);
+        for (int i = 0; i < 7; i++)
+        {
+            weekdays.Add(new LabelMinutesDto
+            {
+                Key = $"wd-{i}",
+                Label = WeekdayLabels[i],
+                Sublabel = weekdayActiveDays[i] > 0 ? $"{weekdayActiveDays[i]} 天活跃" : "无记录",
+                Minutes = weekdayMinutes[i],
+                ActiveDays = weekdayActiveDays[i],
+                IsPeak = peakWeekdayMins > 0 && weekdayMinutes[i] == peakWeekdayMins
+            });
+        }
+
+        // First recorded milestone
+        string firstDateText = "暂无记录";
+        string firstGameTitle = "—";
+        if (earliestPlayDate.HasValue && perDayGameMinutes.TryGetValue(earliestPlayDate.Value, out var firstSlices) && firstSlices.Count > 0)
+        {
+            var d = earliestPlayDate.Value;
+            firstDateText = $"{d:yyyy.MM.dd}";
+            firstGameTitle = firstSlices.OrderByDescending(s => s.Minutes).First().Title;
+        }
+        else if (earliestAddDate.HasValue && earliestAddedGame is not null)
+        {
+            firstDateText = $"{earliestAddDate.Value:yyyy.MM.dd}";
+            firstGameTitle = earliestAddedGame.Name;
+        }
+
+        // Timeline: by year if spanning >= 2 calendar years, otherwise by 12 months of the active year
+        int spanMinYear = activeYearsSet.Count > 0 ? activeYearsSet.Min : today.Year;
+        int spanMaxYear = activeYearsSet.Count > 0 ? Math.Max(activeYearsSet.Max, today.Year) : today.Year;
+        bool useYearlyTimeline = activeYearsSet.Count > 0 && (spanMaxYear - spanMinYear >= 1);
+
+        var timeline = new List<OverviewTimelineBucketDto>();
+        string timelineGranularity;
+        if (useYearlyTimeline)
+        {
+            timelineGranularity = "year";
+            var yearStats = new Dictionary<int, (int Mins, HashSet<DateOnly> Dates, Dictionary<string, int> GameMins)>();
+            for (int y = spanMinYear; y <= spanMaxYear; y++)
+            {
+                yearStats[y] = (0, new HashSet<DateOnly>(), new Dictionary<string, int>());
+            }
+
+            foreach (var (date, slices) in perDayGameMinutes)
+            {
+                if (!yearStats.TryGetValue(date.Year, out var st)) continue;
+                int daySum = 0;
+                foreach (var s in slices)
+                {
+                    daySum += s.Minutes;
+                    st.GameMins[s.Title] = st.GameMins.GetValueOrDefault(s.Title) + s.Minutes;
+                }
+                if (daySum > 0)
+                {
+                    st.Dates.Add(date);
+                    yearStats[date.Year] = (st.Mins + daySum, st.Dates, st.GameMins);
+                }
+            }
+
+            int peakYearMins = yearStats.Values.Max(v => v.Mins);
+            for (int y = spanMinYear; y <= spanMaxYear; y++)
+            {
+                var st = yearStats[y];
+                string? topTitle = st.GameMins.Count > 0
+                    ? st.GameMins.OrderByDescending(kv => kv.Value).First().Key
+                    : null;
+                timeline.Add(new OverviewTimelineBucketDto
+                {
+                    Key = y.ToString(CultureInfo.InvariantCulture),
+                    Label = $"{y} 年",
+                    Sublabel = $"{st.Dates.Count} 天活跃",
+                    Minutes = st.Mins,
+                    ActiveDays = st.Dates.Count,
+                    GamesCount = st.GameMins.Count,
+                    TopGameTitle = topTitle,
+                    IsPeak = peakYearMins > 0 && st.Mins == peakYearMins,
+                    DrillMode = "year",
+                    DrillAnchor = y.ToString(CultureInfo.InvariantCulture)
+                });
+            }
+        }
+        else
+        {
+            timelineGranularity = "month";
+            int targetYear = activeYearsSet.Count > 0 ? activeYearsSet.Max : today.Year;
+            var yearMonths = BuildYearMonths(games, targetYear);
+            foreach (var m in yearMonths)
+            {
+                timeline.Add(new OverviewTimelineBucketDto
+                {
+                    Key = $"{targetYear:D4}-{m.Month:D2}",
+                    Label = m.Label,
+                    Sublabel = $"{targetYear} 年 {m.Month} 月",
+                    Minutes = m.Minutes,
+                    ActiveDays = m.ActiveDays,
+                    GamesCount = m.GamesCount,
+                    TopGameTitle = m.TopGameTitle,
+                    IsPeak = m.IsPeak,
+                    DrillMode = "month",
+                    DrillAnchor = $"{targetYear:D4}-{m.Month:D2}"
+                });
+            }
+        }
+
+        // Span calculations & streak text
+        DateOnly? anchorEarliest = earliestPlayDate ?? earliestAddDate;
+        int spanCalendarDays = anchorEarliest.HasValue
+            ? Math.Max(1, today.DayNumber - anchorEarliest.Value.DayNumber + 1)
+            : 1;
+
+        int activeYearsCount = Math.Max(activeYearsSet.Count, totalMinutes > 0 ? 1 : 0);
+        string spanYearsText = useYearlyTimeline
+            ? $"跨 {spanMaxYear - spanMinYear + 1} 年"
+            : (activeYearsCount > 0 ? $"{spanMaxYear} 年足迹" : "生涯累计");
+        string spanWatermark = useYearlyTimeline
+            ? $"{spanMinYear}–{spanMaxYear}"
+            : "ALL TIME";
+
+        string streakRange;
+        if (bestStreak <= 0)
+        {
+            streakRange = "暂无连续记录";
+        }
+        else if (bestStreak == 1)
+        {
+            streakRange = $"{bestStreakStart:yyyy.MM.dd}";
+        }
+        else if (bestStreakStart.Year == bestStreakEnd.Year)
+        {
+            streakRange = $"{bestStreakStart:yyyy.MM.dd} – {bestStreakEnd:MM.dd}";
+        }
+        else
+        {
+            streakRange = $"{bestStreakStart:yyyy.MM.dd} – {bestStreakEnd:yyyy.MM.dd}";
+        }
+
+        var peakTimeline = timeline.OrderByDescending(t => t.Minutes).FirstOrDefault();
+        string peakDayDateStr = peakDayDate.HasValue
+            ? $"{peakDayDate.Value:yy.MM.dd}"
+            : "暂无记录";
+
+        var overviewMilestones = new OverviewMilestonesDto
+        {
+            FirstDateText = firstDateText,
+            FirstGameTitle = firstGameTitle,
+            PeakDayDate = peakDayDateStr,
+            PeakDayMinutes = peakDayMins,
+            PeakDayTopGame = peakDayTopGame,
+            PeakPeriodKicker = useYearlyTimeline ? "最活跃年份" : "最活跃月份",
+            PeakPeriodLabel = peakTimeline is { Minutes: > 0 } ? peakTimeline.Label : "暂无",
+            PeakPeriodMinutes = peakTimeline?.Minutes ?? 0,
+            PeakPeriodSub = peakTimeline is { Minutes: > 0 }
+                ? $"{FormatHoursEditorial(peakTimeline.Minutes)} · 活跃 {peakTimeline.ActiveDays} 天"
+                : "暂无活跃记录",
+            LongestStreakDays = bestStreak,
+            LongestStreakRange = streakRange
+        };
+
+        var recentlyAdded = games
+            .Where(g => g.AddTime.HasValue)
+            .OrderByDescending(g => g.AddTime!.Value)
+            .Take(6)
+            .ToList();
+
+        var appreciation = BuildAppreciationSummary(
+            games,
+            recentlyAdded,
+            preferPersonalRating,
+            coverUrlBuilder);
+
+        var studios = BuildStudioRanking(orderedGameIds, perGameMinutes, gameMap, totalMinutes).Take(8).ToList();
+        var tags = BuildTagRanking(orderedGameIds, perGameMinutes, gameMap, totalMinutes).Take(14).ToList();
+
+        var kpi = new PeriodKpiDto
+        {
+            TotalMinutes = totalMinutes,
+            PrevTotalMinutes = 0,
+            DeltaRatio = null,
+            DeltaDirection = "flat",
+            DeltaText = spanYearsText,
+            ActiveDays = activeDays,
+            ElapsedCalendarDays = spanCalendarDays,
+            TotalCalendarDays = spanCalendarDays,
+            ActiveDailyAvgMinutes = activeDays > 0 ? (int)Math.Round(loggedMinutesTotal / (double)activeDays) : 0,
+            CalendarDailyAvgMinutes = spanCalendarDays > 0 ? (int)Math.Round(totalMinutes / (double)spanCalendarDays) : 0,
+            LongestStreakDays = bestStreak,
+            StreakRangeText = streakRange,
+            PlayedGamesCount = rankedGames.Count,
+            CompletedInPeriodCount = completedAllTimeCount,
+            NewAddedCount = games.Count
+        };
+
+        string subtitle = anchorEarliest.HasValue
+            ? $"{anchorEarliest.Value:yyyy.MM.dd} — {today:yyyy.MM.dd} · {spanYearsText} · 共收录 {games.Count} 部作品"
+            : $"全库累计档案 · 共收录 {games.Count} 部作品";
+
+        string headline = BuildOverviewHeadline(totalMinutes, rankedGames, completedAllTimeCount, activeYearsCount, useYearlyTimeline ? (spanMaxYear - spanMinYear + 1) : activeYearsCount);
+        string rhythm = BuildOverviewRhythmComment(weekdays, studios, tags, bestStreak, totalMinutes);
+
+        return new PeriodViewPayloadDto
+        {
+            Mode = "overview",
+            Anchor = "all",
+            PeriodTitle = "全时段游玩总览",
+            PeriodSubtitle = subtitle,
+            IsCurrentPeriod = true,
+            PrevAnchor = string.Empty,
+            NextAnchor = string.Empty,
+            CanGoNext = false,
+            HeadlineInsight = headline,
+            RhythmComment = rhythm,
+            Kpi = kpi,
+            HeroGame = rankedGames.FirstOrDefault(),
+            Games = rankedGames,
+            Days = Array.Empty<DayBucketDto>(),
+            Weekdays = weekdays,
+            Appreciation = appreciation,
+            Studios = studios,
+            Tags = tags,
+            Overview = new OverviewDetailDto
+            {
+                SpanYearsText = spanYearsText,
+                SpanWatermark = spanWatermark,
+                ActiveYearsCount = activeYearsCount,
+                TotalLibraryGames = games.Count,
+                PlayedGamesCount = rankedGames.Count,
+                CompletedGamesCount = completedAllTimeCount,
+                LoggedMinutesTotal = loggedMinutesTotal,
+                LegacyUnloggedMinutes = legacyUnloggedMinutes,
+                EarliestDate = anchorEarliest?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                FirstGameTitle = firstGameTitle,
+                TimelineGranularity = timelineGranularity,
+                Timeline = timeline,
+                Milestones = overviewMilestones
+            }
+        };
+    }
+
+    private static string BuildOverviewHeadline(
+        int totalMinutes,
+        IReadOnlyList<PeriodGameStatDto> rankedGames,
+        int completedCount,
+        int activeYearsCount,
+        int spanYears)
+    {
+        if (totalMinutes <= 0 || rankedGames.Count == 0)
+        {
+            return "你的视觉小说生涯档案正等待第一行记录，在 PotatoVN 打开任意作品即可开启统计。";
+        }
+
+        var top = rankedGames[0];
+        string timeText = FormatHoursEditorial(totalMinutes);
+        string spanPart = spanYears >= 2 ? $"跨越 {spanYears} 年、" : "";
+        string completedPart = completedCount > 0 ? $"，已玩过 {completedCount} 部" : "";
+
+        return $"{spanPart}累计在 {rankedGames.Count} 部作品中沉浸 {timeText}{completedPart}；《{top.Title}》以 {FormatHoursEditorial(top.Minutes)} 稳居生涯之最。";
+    }
+
+    private static string BuildOverviewRhythmComment(
+        IReadOnlyList<LabelMinutesDto> weekdays,
+        IReadOnlyList<StudioStatDto> studios,
+        IReadOnlyList<TagStatDto> tags,
+        int bestStreak,
+        int totalMinutes)
+    {
+        if (totalMinutes <= 0) return "暂无全时段游玩趋势数据。";
+
+        var peakWd = weekdays.FirstOrDefault(w => w.IsPeak);
+        string wdPart = peakWd is { Minutes: > 0 } ? $"全历史最偏爱在{peakWd.Label}推作" : "";
+        string studioPart = studios.Count > 0 ? $"最常相伴的会社是「{studios[0].Name}」" : "";
+        string streakPart = bestStreak > 0 ? $"历史最长连续打卡 {bestStreak} 天" : "";
+
+        var parts = new[] { wdPart, studioPart, streakPart }.Where(s => !string.IsNullOrEmpty(s)).ToList();
+        return parts.Count > 0 ? string.Join("，", parts) + "。" : "完整记录了你在 PotatoVN 的视觉小说游玩足迹。";
     }
 
     private sealed class RangeAggregationResult
@@ -576,8 +1027,8 @@ public static class PlayReportAnalytics
         string streakRange = bestStreak <= 0
             ? "暂无连续记录"
             : (bestStreak == 1
-                ? $"{bestStreakStart.Month}月{bestStreakStart.Day}日"
-                : $"{bestStreakStart.Month}.{bestStreakStart.Day:D2} – {bestStreakEnd.Month}.{bestStreakEnd.Day:D2}");
+                ? $"{bestStreakStart:MM.dd}"
+                : $"{bestStreakStart:MM.dd} – {bestStreakEnd:MM.dd}");
 
         var kpi = new PeriodKpiDto
         {
@@ -653,7 +1104,7 @@ public static class PlayReportAnalytics
             {
                 Key = $"W{i + 1}",
                 Label = $"W{i + 1}",
-                Sublabel = $"{b.WStart.Month}.{b.WStart.Day}–{b.WEnd.Day}",
+                Sublabel = $"{b.WStart:MM.dd} – {b.WEnd:MM.dd}",
                 Minutes = b.Minutes,
                 ActiveDays = b.ActiveDays,
                 IsPeak = peak > 0 && b.Minutes == peak,
@@ -715,7 +1166,7 @@ public static class PlayReportAnalytics
         if (peakDay is not null && peakDay.TotalMinutes > 0 &&
             DateOnly.TryParseExact(peakDay.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var pd))
         {
-            peakDayDateStr = $"{pd.Month} 月 {pd.Day} 日 · {WeekdayLabels[peakDay.WeekdayIndex]}";
+            peakDayDateStr = $"{pd:MM.dd} {WeekdayLabels[peakDay.WeekdayIndex]}";
             peakDayMins = peakDay.TotalMinutes;
             peakDayGame = peakDay.Breakdown.FirstOrDefault()?.Title ?? "—";
         }
@@ -744,12 +1195,12 @@ public static class PlayReportAnalytics
     {
         var statusGroups = new (int Code, string Key, string Label)[]
         {
-            (2, "played", "已通关"),
-            (1, "playing", "攻略中"),
+            (2, "played", "玩过"),
+            (1, "playing", "在玩"),
             (3, "shelved", "搁置"),
-            (4, "abandoned", "弃坑"),
+            (4, "abandoned", "抛弃"),
             (5, "want", "想玩"),
-            (0, "none", "未标记")
+            (0, "none", "未设置")
         };
 
         int total = periodPlayedGames.Count;
@@ -1044,7 +1495,7 @@ public static class PlayReportAnalytics
         {
             return $"{studioNote}，{tagNote}；最长连续推作 {milestones.LongestStreakDays} 天。";
         }
-        return $"全年共涉猎 {core.Games.Count} 部作品，最长连续打卡 {milestones.LongestStreakDays} 天。";
+        return $"全年共游玩 {core.Games.Count} 部作品，最长连续打卡 {milestones.LongestStreakDays} 天。";
     }
 
     private static string FormatHoursEditorial(int minutes)
@@ -1159,6 +1610,7 @@ public static class PlayReportAnalytics
         {
             "month" => "month",
             "year" => "year",
+            "overview" => "overview",
             _ => "week"
         };
     }
@@ -1186,11 +1638,11 @@ public static class PlayReportAnalytics
 
     private static string MapStatusLabel(int code) => code switch
     {
-        1 => "攻略中",
-        2 => "已通关",
+        1 => "在玩",
+        2 => "玩过",
         3 => "搁置",
-        4 => "弃坑",
+        4 => "抛弃",
         5 => "想玩",
-        _ => "未标记"
+        _ => "未设置"
     };
 }

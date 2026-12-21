@@ -10,7 +10,7 @@ html[data-theme="dark"] {
   --bg-pill-hover: rgba(255, 255, 255, 0.11);
   --bg-segmented: #15171c;
   --bg-seg-active: #262a34;
-  --bg-tooltip: rgba(22, 24, 30, 0.94);
+  --bg-tooltip: rgba(22, 24, 30, 0.95);
 
   --border-hairline: rgba(255, 255, 255, 0.068);
   --border-strong: rgba(255, 255, 255, 0.13);
@@ -34,6 +34,14 @@ html[data-theme="dark"] {
   --delta-flat-fg: #9ba3b5;
   --delta-flat-bg: rgba(255, 255, 255, 0.06);
 
+  /* Native PotatoVN PlayType Status Palette (PlayTypeHelper.ToColor, Dark) */
+  --status-played: #4cd26b;
+  --status-playing: #638fff;
+  --status-shelved: #f0a038;
+  --status-abandoned: #dd6b6b;
+  --status-want: #f2a0ba;
+  --status-none: #828a99;
+
   /* Harmonious Hue-Decoupled Chart & Entity Palette (Zero clash with Cool-Blue Heatmap) */
   --c-slot-0: #e6a154; /* #01 Lead Game: Warm Amber-Gold */
   --c-slot-1: #42c4a5; /* #02 Jade Teal */
@@ -52,28 +60,26 @@ html[data-theme="dark"] {
   --heat-3: rgba(99, 143, 255, 0.68);
   --heat-4: #7ba2ff;
 
-  /* Monthly Calendar Heatmap Scale - Scheme B (Neutral Slate Step, Dark) */
-  --cal-heat-0: rgba(255, 255, 255, 0.028);
-  --cal-heat-1: rgba(158, 170, 196, 0.085);
-  --cal-heat-2: rgba(158, 170, 196, 0.155);
-  --cal-heat-3: rgba(158, 170, 196, 0.24);
-  --cal-heat-4: rgba(158, 170, 196, 0.345);
-  --cal-border-0: rgba(255, 255, 255, 0.075);
-  --cal-border-1: rgba(158, 170, 196, 0.155);
-  --cal-border-2: rgba(168, 180, 206, 0.24);
-  --cal-border-3: rgba(182, 194, 220, 0.34);
-  --cal-border-4: rgba(202, 214, 238, 0.46);
-  --cal-text-0: rgba(242, 244, 248, 0.48);
-  --cal-text-1: rgba(242, 244, 248, 0.86);
-  --cal-text-2: rgba(242, 244, 248, 0.92);
-  --cal-text-3: #f5f7fb;
+  /* Monthly Calendar Heatmap Scale - Monochrome Primary Blue (Dark, 4-Step Alpha Ladder) */
+  --cal-heat-0: rgba(255, 255, 255, 0.026);
+  --cal-heat-1: rgba(99, 143, 255, 0.12);
+  --cal-heat-2: rgba(99, 143, 255, 0.23);
+  --cal-heat-3: rgba(99, 143, 255, 0.37);
+  --cal-heat-4: rgba(99, 143, 255, 0.54);
+  --cal-border-0: rgba(255, 255, 255, 0.072);
+  --cal-border-1: rgba(99, 143, 255, 0.22);
+  --cal-border-2: rgba(99, 143, 255, 0.34);
+  --cal-border-3: rgba(99, 143, 255, 0.48);
+  --cal-border-4: rgba(123, 162, 255, 0.68);
+  --cal-text-0: rgba(242, 244, 248, 0.64);
+  --cal-text-1: rgba(242, 244, 248, 0.88);
+  --cal-text-2: rgba(242, 244, 248, 0.94);
+  --cal-text-3: #f5f8ff;
   --cal-text-4: #ffffff;
   --cal-future-border: rgba(255, 255, 255, 0.17);
-  --cal-future-text: rgba(242, 244, 248, 0.35);
-  --cal-today-border: rgba(126, 164, 255, 0.76);
-  --cal-today-ring: rgba(99, 143, 255, 0.22);
-  --cal-pip-pill-bg: rgba(17, 18, 21, 0.52);
-  --cal-pip-pill-border: rgba(255, 255, 255, 0.11);
+  --cal-future-text: rgba(242, 244, 248, 0.44);
+  --cal-today-border: rgba(132, 170, 255, 0.88);
+  --cal-today-ring: rgba(99, 143, 255, 0.26);
   --cal-wd-weekend: rgba(154, 180, 240, 0.78);
   --popover-shadow: 0 18px 42px rgba(0, 0, 0, 0.44);
 
@@ -91,7 +97,7 @@ html[data-theme="light"] {
   --bg-pill-hover: rgba(15, 23, 42, 0.095);
   --bg-segmented: #e9ecf1;
   --bg-seg-active: #ffffff;
-  --bg-tooltip: rgba(255, 255, 255, 0.96);
+  --bg-tooltip: rgba(255, 255, 255, 0.97);
 
   --border-hairline: rgba(15, 23, 42, 0.075);
   --border-strong: rgba(15, 23, 42, 0.14);
@@ -115,6 +121,14 @@ html[data-theme="light"] {
   --delta-flat-fg: #5c657a;
   --delta-flat-bg: rgba(15, 23, 42, 0.055);
 
+  /* Native PotatoVN PlayType Status Palette (PlayTypeHelper.ToColor, Light) */
+  --status-played: #28a745;
+  --status-playing: #3b68e8;
+  --status-shelved: #d97e14;
+  --status-abandoned: #c44b4b;
+  --status-want: #d96b91;
+  --status-none: #808896;
+
   /* Harmonious Hue-Decoupled Chart & Entity Palette (Light) */
   --c-slot-0: #cc7419; /* #01 Lead Game: Deep Warm Amber */
   --c-slot-1: #188c73; /* #02 Deep Jade Teal */
@@ -133,28 +147,26 @@ html[data-theme="light"] {
   --heat-3: rgba(67, 110, 232, 0.66);
   --heat-4: #3c66e0;
 
-  /* Monthly Calendar Heatmap Scale - Option 1 (Airy Ice-Slate Blue, Light) */
+  /* Monthly Calendar Heatmap Scale - Monochrome Primary Blue (Light, 4-Step Alpha Ladder) */
   --cal-heat-0: #fafbfd;
-  --cal-heat-1: #f0f4fc;
-  --cal-heat-2: #e2ebfa;
-  --cal-heat-3: #cfe0fa;
-  --cal-heat-4: #bad3f8;
+  --cal-heat-1: rgba(67, 110, 232, 0.08);
+  --cal-heat-2: rgba(67, 110, 232, 0.16);
+  --cal-heat-3: rgba(67, 110, 232, 0.27);
+  --cal-heat-4: rgba(67, 110, 232, 0.40);
   --cal-border-0: rgba(15, 23, 42, 0.075);
-  --cal-border-1: rgba(67, 110, 232, 0.14);
-  --cal-border-2: rgba(67, 110, 232, 0.22);
-  --cal-border-3: rgba(67, 110, 232, 0.31);
-  --cal-border-4: rgba(67, 110, 232, 0.42);
-  --cal-text-0: #949dad;
-  --cal-text-1: #1e2534;
-  --cal-text-2: #182135;
-  --cal-text-3: #132042;
-  --cal-text-4: #0f1d44;
+  --cal-border-1: rgba(67, 110, 232, 0.16);
+  --cal-border-2: rgba(67, 110, 232, 0.26);
+  --cal-border-3: rgba(67, 110, 232, 0.38);
+  --cal-border-4: rgba(67, 110, 232, 0.54);
+  --cal-text-0: #6f7a8e;
+  --cal-text-1: #1e2a44;
+  --cal-text-2: #172446;
+  --cal-text-3: #10204c;
+  --cal-text-4: #0b1942;
   --cal-future-border: rgba(15, 23, 42, 0.18);
-  --cal-future-text: rgba(20, 23, 31, 0.33);
-  --cal-today-border: rgba(58, 100, 224, 0.72);
-  --cal-today-ring: rgba(67, 110, 232, 0.18);
-  --cal-pip-pill-bg: rgba(255, 255, 255, 0.74);
-  --cal-pip-pill-border: rgba(67, 110, 232, 0.12);
+  --cal-future-text: rgba(20, 23, 31, 0.42);
+  --cal-today-border: rgba(58, 100, 224, 0.80);
+  --cal-today-ring: rgba(67, 110, 232, 0.20);
   --cal-wd-weekend: rgba(67, 110, 232, 0.72);
   --popover-shadow: 0 16px 38px rgba(15, 23, 42, 0.14);
 
@@ -179,6 +191,11 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
   overflow-x: hidden;
+}
+
+/* Comfortable breathing room inside PotatoVN's 12px rounded host canvas Border */
+html[data-host="pvn"] .app-shell {
+  padding: 24px 28px 40px;
 }
 
 /* Custom Subtle Scrollbar */
@@ -213,18 +230,24 @@ body {
 /* ================= TOPBAR ================= */
 .topbar {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.topbar-main {
+  display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
   flex-wrap: wrap;
-  padding-bottom: 4px;
 }
 
 .topbar-title-group {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  min-width: 280px;
+  min-width: 240px;
   flex: 1;
 }
 
@@ -262,10 +285,15 @@ body {
 }
 
 .headline-insight {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 13.5px;
+  line-height: 1.5;
   color: var(--text-secondary);
-  max-width: 720px;
+  width: 100%;
+  max-width: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-controls {
@@ -324,6 +352,11 @@ body {
   border-radius: 11px;
   padding: 2px 4px;
   gap: 2px;
+}
+
+.period-nav[hidden],
+.icon-btn[hidden] {
+  display: none !important;
 }
 
 .period-nav-label {
@@ -420,7 +453,8 @@ body {
 }
 
 .export-btn {
-  padding: 0 13px;
+  width: 32px;
+  padding: 0;
   background: var(--text-primary);
   color: var(--bg-canvas);
   border-color: transparent;
@@ -768,7 +802,7 @@ body {
 .bar-stack {
   width: 100%;
   height: 100%;
-  max-width: 48px;
+  max-width: 42px;
   border-radius: 8px 8px 4px 4px;
   overflow: hidden;
   display: flex;
@@ -787,11 +821,55 @@ body {
   transform: translateY(-1.5px);
 }
 
+.week-bar-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px 7px 3px 3px;
+  background: var(--accent-primary);
+  opacity: 0.48;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.stacked-bars-plot.is-month .week-bar-fill {
+  border-radius: 5px 5px 2px 2px;
+}
+
+.bar-col:hover .week-bar-fill {
+  opacity: 0.84;
+}
+
+.bar-col.is-peak .week-bar-fill {
+  opacity: 1;
+}
+
+.stacked-bars-plot.is-week .bar-col.is-peak .bar-stack,
+.stacked-bars-plot.is-month .bar-col.is-peak .bar-stack {
+  box-shadow: 0 4px 16px rgba(99, 143, 255, 0.30);
+}
+
+html[data-theme="light"] .stacked-bars-plot.is-week .bar-col.is-peak .bar-stack,
+html[data-theme="light"] .stacked-bars-plot.is-month .bar-col.is-peak .bar-stack {
+  box-shadow: 0 4px 14px rgba(67, 110, 232, 0.24);
+}
+
 .bar-stack.is-empty {
   height: 3px !important;
   max-width: 36px;
   background: var(--bg-track);
   border-radius: 99px;
+}
+
+.stacked-bars-plot.is-week .bar-stack.is-empty {
+  height: 14px !important;
+  max-width: 42px;
+  border-radius: 6px 6px 3px 3px;
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+html[data-theme="light"] .stacked-bars-plot.is-week .bar-stack.is-empty {
+  background: rgba(15, 23, 42, 0.038);
+  border-color: rgba(15, 23, 42, 0.08);
 }
 
 .stacked-bars-plot.is-month .bar-stack.is-empty {
@@ -804,6 +882,15 @@ body {
   background: transparent;
   border-bottom: 1.5px dashed var(--border-strong);
   opacity: 0.55;
+}
+
+.stacked-bars-plot.is-week .bar-stack.is-future {
+  height: 10px !important;
+  max-width: 42px;
+  border-radius: 5px 5px 3px 3px;
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  opacity: 0.44;
 }
 
 .bar-seg {
@@ -905,6 +992,46 @@ body {
   min-height: 24px;
   max-height: 24px;
   overflow: hidden;
+}
+
+.month-chart-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-chart-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.month-cal-mini-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.month-cal-mini-scale .cal-scale-box {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  cursor: default;
+}
+
+.month-cal-mini-scale .cal-scale-box:hover {
+  transform: none;
+  border-color: inherit;
 }
 
 .chart-footer-hint {
@@ -1009,24 +1136,130 @@ body {
   overflow: hidden;
 }
 
-/* Weekly Hero Card */
+/* Weekly Hero Card & Solo Sub-Card */
 .week-hero-card {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 16px;
+  gap: 14px;
 }
 
-/* Monthly Full-Width Editorial Hero Banner */
-.month-hero-banner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.95fr);
-  gap: 18px;
-  align-items: stretch;
-  padding: 14px;
-  border-radius: 15px;
+.week-champ-card {
+  padding: 15px 16px;
+}
+
+.week-champ-card .honor-champ-layout {
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 15px;
+}
+
+.week-champ-card .honor-champ-cover {
+  width: 120px;
+  height: 168px;
+}
+
+.week-champ-card .honor-champ-title {
+  font-size: 16.5px;
+}
+
+.week-champ-card .honor-champ-hours {
+  font-size: 25px;
+}
+
+.week-solo-card {
+  padding: 12px 14px;
+  border-radius: 12px;
   background: var(--bg-card-subtle);
   border: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.week-solo-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 660;
+  color: var(--text-primary);
+}
+
+.week-solo-sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b2bacb;
+}
+
+html[data-theme="light"] .week-solo-sub {
+  color: #485266;
+}
+
+/* Monthly Full-Width Editorial Hero Banner (Unified Collector Card Surface) */
+.month-hero-banner {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.95fr);
+  gap: 20px;
+  align-items: center;
+  padding: 16px 20px;
+  border-radius: 15px;
+  background: var(--bg-card-subtle);
+  border: 1px solid rgba(224, 177, 104, 0.22);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+html[data-theme="light"] .month-hero-banner {
+  border-color: rgba(184, 130, 46, 0.26);
+}
+
+.month-hero-banner:hover {
+  background: var(--bg-card-elevated);
+  border-color: rgba(224, 177, 104, 0.34);
+}
+
+.month-hero-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 18% 22%,
+    rgba(var(--ambient-rgb, 99, 143, 255), 0.24) 0%,
+    rgba(var(--ambient-rgb, 99, 143, 255), 0) 68%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-theme="light"] .month-hero-banner::before {
+  background: radial-gradient(
+    ellipse at 18% 22%,
+    rgba(var(--ambient-rgb, 67, 110, 232), 0.14) 0%,
+    rgba(var(--ambient-rgb, 67, 110, 232), 0) 68%
+  );
+}
+
+.month-hero-banner > * {
+  position: relative;
+  z-index: 1;
+}
+
+.month-hero-banner .honor-champ-layout,
+.honor-solo-banner .honor-champ-layout {
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 18px;
+}
+
+.month-hero-banner .honor-champ-cover,
+.honor-solo-banner .honor-champ-cover {
+  width: 136px;
+  height: 188px;
+}
+
+.month-hero-banner .honor-champ-hours,
+.honor-solo-banner .honor-champ-hours {
+  font-size: 28px;
 }
 
 .month-hero-focus-grid {
@@ -1175,12 +1408,16 @@ body {
 }
 
 .status-pill.is-played {
-  color: var(--delta-up-fg);
-  background: var(--delta-up-bg);
+  color: var(--status-played);
+  background: rgba(76, 210, 107, 0.14);
+}
+
+html[data-theme="light"] .status-pill.is-played {
+  background: rgba(40, 167, 69, 0.12);
 }
 
 .status-pill.is-playing {
-  color: var(--accent-primary);
+  color: var(--status-playing);
   background: var(--accent-soft);
 }
 
@@ -1473,7 +1710,7 @@ body {
   height: 100%;
   min-height: 0;
   border-radius: 9px;
-  padding: 0 9px 0 11px;
+  padding: 0 10px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -1488,25 +1725,14 @@ body {
 }
 
 .month-cal-body.is-6-rows .month-cal-cell {
-  padding: 0 8px 0 10px;
+  padding: 0 9px;
   border-radius: 8px;
-}
-
-.month-cal-cell.is-active-day::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--cell-lead-color, var(--accent-primary));
 }
 
 .cal-day-left {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -1516,24 +1742,6 @@ body {
   gap: 5px;
   min-width: 0;
   flex-shrink: 0;
-}
-
-.cal-day-pips {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: var(--cal-pip-pill-bg);
-  border: 1px solid var(--cal-pip-pill-border);
-}
-
-.cal-pip {
-  width: 5.5px;
-  height: 5.5px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  transition: opacity 0.16s ease;
 }
 
 .cal-today-dot {
@@ -1572,6 +1780,26 @@ body {
   font-weight: 760;
 }
 
+.month-cal-cell.is-today.cal-heat-lvl-3 .cal-day-num,
+.month-cal-cell.is-today.cal-heat-lvl-4 .cal-day-num {
+  color: #ffffff;
+}
+
+.month-cal-cell.is-today.cal-heat-lvl-3 .cal-today-dot,
+.month-cal-cell.is-today.cal-heat-lvl-4 .cal-today-dot {
+  background: #dce8ff;
+}
+
+html[data-theme="light"] .month-cal-cell.is-today.cal-heat-lvl-3 .cal-day-num,
+html[data-theme="light"] .month-cal-cell.is-today.cal-heat-lvl-4 .cal-day-num {
+  color: #183bb3;
+}
+
+html[data-theme="light"] .month-cal-cell.is-today.cal-heat-lvl-3 .cal-today-dot,
+html[data-theme="light"] .month-cal-cell.is-today.cal-heat-lvl-4 .cal-today-dot {
+  background: #2750d8;
+}
+
 .month-cal-cell:hover:not(.is-pad) {
   transform: translateY(-1px);
   border-color: var(--border-strong);
@@ -1607,20 +1835,6 @@ body {
 .cal-heat-lvl-2 .cal-day-hrs { font-weight: 600; opacity: 0.90; }
 .cal-heat-lvl-3 .cal-day-hrs { font-weight: 660; opacity: 0.96; }
 .cal-heat-lvl-4 .cal-day-hrs { font-weight: 700; opacity: 1; }
-
-/* Interactive Highlight / Dim States for Game Legend Linkage */
-.month-cal-body.is-filtering-game .month-cal-cell:not(.is-pad):not(.is-filter-match) {
-  opacity: 0.25;
-}
-
-.month-cal-body.is-filtering-game .month-cal-cell.is-filter-match {
-  opacity: 1;
-  border-color: var(--border-strong);
-}
-
-.month-cal-body.is-filtering-game .month-cal-cell.is-filter-match .cal-pip:not(.is-seg-match) {
-  opacity: 0.22;
-}
 
 .cal-scale-box {
   width: 11px;
@@ -1666,8 +1880,13 @@ body {
   grid-column: 1 / -1;
 }
 
+.dual-rhythm-split.is-horizontal .mini-section-label {
+  margin-bottom: 10px;
+}
+
 .dual-rhythm-split.is-horizontal .mini-bars-row {
-  height: 126px;
+  height: 136px;
+  padding: 34px 2px 22px;
 }
 
 .mini-section-label {
@@ -2101,6 +2320,58 @@ html[data-theme="light"] .year-masthead-backdrop {
   white-space: nowrap;
 }
 
+/* Overview Flexible Timeline Plot (Yearly or Monthly) */
+.overview-timeline-plot {
+  position: relative;
+  flex: 1;
+  min-height: 184px;
+  display: grid;
+  grid-template-columns: repeat(var(--tl-cols, 12), minmax(0, 1fr));
+  gap: 12px;
+  padding: 32px 10px 26px 50px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.overview-timeline-plot.is-yearly .m12-riser {
+  max-width: 42px;
+}
+
+.overview-timeline-plot.is-yearly .m12-zero {
+  max-width: 34px;
+}
+
+.overview-timeline-plot.is-few-cols {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 48px;
+}
+
+.overview-timeline-plot.is-few-cols .m12-col {
+  flex: 0 0 72px;
+  width: 72px;
+}
+
+.overview-timeline-plot.is-few-cols .m12-riser {
+  max-width: 40px;
+}
+
+.overview-timeline-plot.is-few-cols .m12-zero {
+  max-width: 32px;
+}
+
+.overview-weekday-bars {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  flex: 1;
+}
+
+.overview-weekday-bars .mini-bars-row {
+  height: 138px;
+}
+
 /* 2x2 Annual Milestones Grid */
 .milestones-grid {
   display: grid;
@@ -2147,7 +2418,510 @@ html[data-theme="light"] .year-masthead-backdrop {
   text-overflow: ellipsis;
 }
 
-/* Annual Poster Wall (Top 1..4 Vertical Posters + #5..N Rows) */
+/* Honor Hall (Monthly / Annual / Overview): Strict 1:1 Split + Aligned 2-Column Directory */
+.honor-top-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+/* Left Col: 01 Collector Showcase Card (Full-Height Prominent Cover + Compact Right Stack) */
+.honor-champ-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--bg-card-subtle);
+  border: 1px solid rgba(224, 177, 104, 0.22);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+html[data-theme="light"] .honor-champ-card,
+html[data-theme="light"] .honor-solo-banner {
+  border-color: rgba(184, 130, 46, 0.26);
+}
+
+.honor-champ-card:hover {
+  background: var(--bg-card-elevated);
+  border-color: rgba(224, 177, 104, 0.34);
+  transform: translateY(-1px);
+}
+
+.honor-champ-card::before,
+.honor-solo-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 18% 22%,
+    rgba(var(--ambient-rgb, 99, 143, 255), 0.24) 0%,
+    rgba(var(--ambient-rgb, 99, 143, 255), 0) 68%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-theme="light"] .honor-champ-card::before,
+html[data-theme="light"] .honor-solo-banner::before {
+  background: radial-gradient(
+    ellipse at 18% 22%,
+    rgba(var(--ambient-rgb, 67, 110, 232), 0.14) 0%,
+    rgba(var(--ambient-rgb, 67, 110, 232), 0) 68%
+  );
+}
+
+.honor-champ-card > *,
+.honor-solo-banner > * {
+  position: relative;
+  z-index: 1;
+}
+
+.honor-champ-layout {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  height: 100%;
+  min-width: 0;
+}
+
+.honor-champ-cover {
+  width: 148px;
+  height: 206px;
+  border-radius: 10px;
+  box-shadow: var(--cover-shadow);
+  align-self: center;
+}
+
+.honor-champ-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.honor-champ-top {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.honor-champ-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.honor-champ-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 740;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-wrap: pretty;
+}
+
+.honor-champ-dev {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.honor-champ-submeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.honor-champ-foot {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.honor-champ-nums {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-champ-hours {
+  font-size: 30px;
+  font-weight: 780;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.honor-champ-hours small {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.honor-champ-share {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* 100% Full-Width Gold Benchmark Ruler & Proportional Thin Dark-Gold Ruler */
+.honor-gold-ruler {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent-gold) 0%, rgba(224, 177, 104, 0.56) 100%);
+  box-shadow: 0 0 10px rgba(224, 177, 104, 0.22);
+}
+
+.honor-gold-ruler-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--bg-track);
+  overflow: hidden;
+}
+
+.honor-gold-ruler-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent-gold) 0%, rgba(224, 177, 104, 0.56) 100%);
+  box-shadow: 0 0 10px rgba(224, 177, 104, 0.22);
+  transition: width 0.3s ease;
+}
+
+html[data-theme="light"] .honor-gold-ruler,
+html[data-theme="light"] .honor-gold-ruler-fill {
+  background: linear-gradient(90deg, var(--accent-gold) 0%, rgba(184, 130, 46, 0.55) 100%);
+  box-shadow: 0 0 8px rgba(184, 130, 46, 0.16);
+}
+
+/* Solo Champion 12-Col Full-Width Banner (when games.length === 1) */
+.honor-solo-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--bg-card-subtle);
+  border: 1px solid rgba(224, 177, 104, 0.22);
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.95fr);
+  gap: 20px;
+  align-items: center;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.honor-solo-banner:hover {
+  background: var(--bg-card-elevated);
+  border-color: rgba(224, 177, 104, 0.34);
+}
+
+/* Right Col: #02..#04 Compact Equal-Height Ladder (~68px per row) */
+.honor-ladder-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.honor-ladder-row {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: 32px 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 13px;
+  background: var(--bg-card-subtle);
+  transition: background 0.15s ease, transform 0.15s ease;
+  min-width: 0;
+}
+
+.honor-ladder-row:hover {
+  background: var(--bg-card-elevated);
+  transform: translateX(2px);
+}
+
+.honor-ladder-rank {
+  font-size: 22px;
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  opacity: 0.22;
+}
+
+.honor-ladder-cover {
+  width: 48px;
+  height: 64px;
+  border-radius: 7px;
+}
+
+.honor-ladder-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.honor-ladder-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.honor-ladder-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 4px;
+  font-size: 14px;
+  font-weight: 660;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.honor-ladder-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-ladder-hours {
+  font-size: 14px;
+  font-weight: 720;
+  color: var(--text-primary);
+}
+
+.honor-ladder-share {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Decoupled Row 2 (Developer · Status · Rating) + Row 3 (Strict Equal-Width Progress Bar) */
+.honor-ladder-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.honor-ladder-dev {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.honor-ladder-bar {
+  width: 100%;
+  height: 4px;
+  margin-top: 2px;
+  background: var(--bg-track);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.honor-ladder-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent-primary);
+  transition: width 0.3s ease;
+}
+
+/* Quiet Low-Noise Dot + Text Status Indicator */
+.quiet-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.quiet-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.quiet-rating {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.quiet-meta-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Lower Zone: #05+ Minimalist Borderless 2-Column Directory */
+.honor-directory-wrap {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.honor-dir-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  row-gap: 2px;
+}
+
+.honor-dir-grid.is-single-col {
+  grid-template-columns: 1fr;
+}
+
+.honor-dir-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: transparent;
+  transition: background 0.14s ease;
+  min-width: 0;
+}
+
+.honor-dir-row::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 1px;
+  background: var(--border-hairline);
+  opacity: 0.52;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.honor-dir-grid.is-single-col .honor-dir-row:last-child::after,
+.honor-dir-grid:not(.is-single-col) .honor-dir-row:last-child::after,
+.honor-dir-grid:not(.is-single-col) .honor-dir-row:nth-last-child(2):nth-child(odd)::after,
+.honor-dir-row:hover::after {
+  opacity: 0;
+}
+
+.honor-dir-row:hover {
+  background: var(--bg-card-subtle);
+}
+
+.honor-dir-rank {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.honor-dir-cover {
+  width: 36px;
+  height: 48px;
+  border-radius: 6px;
+}
+
+.honor-dir-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.honor-dir-title {
+  font-size: 13.5px;
+  font-weight: 620;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.honor-dir-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.honor-dir-dev {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.honor-dir-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-dir-hours {
+  font-size: 13.5px;
+  font-weight: 680;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.honor-dir-share {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Legacy Poster Wall fallback classes */
 .poster-wall {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2319,13 +3093,23 @@ html[data-theme="light"] .year-masthead-backdrop {
 
 .tag-capsule.is-top {
   background: var(--accent-soft);
-  border-color: rgba(99, 143, 255, 0.25);
+  border-color: rgba(99, 143, 255, 0.28);
+  color: var(--accent-primary);
+}
+
+html[data-theme="light"] .tag-capsule.is-top {
+  border-color: rgba(67, 110, 232, 0.24);
 }
 
 .tag-capsule-hrs {
   font-size: 11px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.tag-capsule.is-top .tag-capsule-hrs {
+  color: var(--accent-primary);
+  opacity: 0.78;
 }
 
 /* Empty State */
@@ -2427,9 +3211,10 @@ html[data-theme="light"] .year-masthead-backdrop {
 }
 
 .tt-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent-primary);
   flex-shrink: 0;
 }
 
@@ -2450,19 +3235,6 @@ html[data-theme="light"] .year-masthead-backdrop {
   color: var(--text-muted);
   font-weight: 500;
   margin-left: 4px;
-}
-
-.tt-peak-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--accent-gold);
-  background: var(--accent-gold-soft);
-  padding: 1px 6px;
-  border-radius: 999px;
-  margin-left: 5px;
 }
 
 .tt-hint {
@@ -2769,6 +3541,10 @@ html[data-theme="light"] .year-masthead-backdrop {
   .poster-wall {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .honor-top-split,
+  .honor-solo-banner {
+    grid-template-columns: 1fr;
+  }
   .year-masthead {
     grid-template-columns: 1fr;
   }
@@ -2803,11 +3579,22 @@ html[data-theme="light"] .year-masthead-backdrop {
   .app-shell {
     padding: 18px 18px 34px;
   }
+  .headline-insight {
+    white-space: normal;
+    text-wrap: pretty;
+    min-height: 3em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
   .game-row {
     grid-template-columns: 24px 40px minmax(0, 1fr) auto auto;
   }
   .game-row-bar-wrap {
     display: none;
+  }
+  .honor-dir-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -2817,5 +3604,19 @@ html[data-theme="light"] .year-masthead-backdrop {
   }
   .game-row-badges {
     display: none;
+  }
+  .honor-champ-layout,
+  .week-champ-card .honor-champ-layout,
+  .month-hero-banner .honor-champ-layout,
+  .honor-solo-banner .honor-champ-layout {
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .honor-champ-cover,
+  .week-champ-card .honor-champ-cover,
+  .month-hero-banner .honor-champ-cover,
+  .honor-solo-banner .honor-champ-cover {
+    width: 108px;
+    height: 152px;
   }
 }

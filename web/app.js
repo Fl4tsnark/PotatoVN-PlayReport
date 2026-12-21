@@ -21,14 +21,37 @@
     'var(--c-rank-7)'
   ];
 
+  const MONO_BLUE_STEPS = [1, 0.75, 0.56, 0.42, 0.34, 0.28];
+
   const STATUS_COLORS = {
-    played: 'var(--delta-up-fg)',
-    playing: 'var(--accent-primary)',
-    shelved: 'var(--c-slot-3)',
-    abandoned: 'var(--c-slot-4)',
-    want: 'var(--c-slot-1)',
-    none: 'var(--c-slot-5)'
+    played: 'var(--status-played)',
+    playing: 'var(--status-playing)',
+    shelved: 'var(--status-shelved)',
+    abandoned: 'var(--status-abandoned)',
+    want: 'var(--status-want)',
+    none: 'var(--status-none)'
   };
+
+  const NATIVE_STATUS_LABELS = {
+    playing: '在玩',
+    played: '玩过',
+    shelved: '搁置',
+    abandoned: '抛弃',
+    want: '想玩',
+    none: '未设置'
+  };
+
+  function normalizeStatusLabel(playStatus, rawLabel) {
+    if (playStatus && NATIVE_STATUS_LABELS[playStatus]) {
+      return NATIVE_STATUS_LABELS[playStatus];
+    }
+    const s = String(rawLabel || '').trim();
+    if (s === '攻略中') return '在玩';
+    if (s === '已通关' || s === '本期通关') return '玩过';
+    if (s === '弃坑') return '抛弃';
+    if (s === '未标记' || !s) return '未设置';
+    return s;
+  }
 
   const STORAGE_KEY_MONTH_CHART = 'potatovn.playreport.monthChartStyle';
 
@@ -71,10 +94,10 @@
     anchors: {
       week: '',
       month: '',
-      year: ''
+      year: '',
+      overview: 'all'
     },
     monthChartStyle: loadInitialMonthChartStyle(), // 'bars' | 'calendar'
-    lockedLegendKey: null,
     expandedRanking: false,
     currentView: null,
     activityIndex: null,
@@ -99,22 +122,26 @@
     btnCurrent: document.getElementById('btnCurrent'),
     btnRefresh: document.getElementById('btnRefresh'),
     btnExport: document.getElementById('btnExport'),
-    exportBtnText: document.getElementById('exportBtnText'),
     toastBanner: document.getElementById('toastBanner'),
     toastText: document.getElementById('toastText'),
     bentoStage: document.getElementById('bentoStage'),
     tooltip: document.getElementById('chartTooltip'),
+    kpiTotalLabel: document.getElementById('kpiTotalLabel'),
     kpiDeltaPill: document.getElementById('kpiDeltaPill'),
     kpiTotalMain: document.getElementById('kpiTotalMain'),
     kpiTotalUnit: document.getElementById('kpiTotalUnit'),
     kpiTotalSub: document.getElementById('kpiTotalSub'),
+    kpiActiveAvgLabel: document.getElementById('kpiActiveAvgLabel'),
+    kpiActiveAvgBadge: document.getElementById('kpiActiveAvgBadge'),
     kpiActiveAvgMain: document.getElementById('kpiActiveAvgMain'),
     kpiActiveAvgUnit: document.getElementById('kpiActiveAvgUnit'),
     kpiCalendarAvgSub: document.getElementById('kpiCalendarAvgSub'),
+    kpiActiveDaysLabel: document.getElementById('kpiActiveDaysLabel'),
     kpiStreakBadge: document.getElementById('kpiStreakBadge'),
     kpiActiveDaysMain: document.getElementById('kpiActiveDaysMain'),
     kpiActiveDaysUnit: document.getElementById('kpiActiveDaysUnit'),
     kpiStreakSub: document.getElementById('kpiStreakSub'),
+    kpiGamesLabel: document.getElementById('kpiGamesLabel'),
     kpiCompletedBadge: document.getElementById('kpiCompletedBadge'),
     kpiGamesMain: document.getElementById('kpiGamesMain'),
     kpiNewAddedSub: document.getElementById('kpiNewAddedSub')
@@ -155,6 +182,120 @@
     if (mins < 60) return `${mins}m`;
     const h = mins / 60;
     return h >= 100 ? `${Math.round(h)}h` : `${h.toFixed(1)}h`;
+  }
+
+  function fmtAxisTick(minutes) {
+    const mins = Math.max(0, Math.round(minutes || 0));
+    if (mins <= 0) return '0';
+    if (mins < 60) return `${mins}m`;
+    const h = mins / 60;
+    if (Math.abs(h - Math.round(h)) < 0.05 || h >= 4) {
+      return `${Math.round(h)}h`;
+    }
+    return `${h.toFixed(1)}h`;
+  }
+
+  function computeNiceAxisScale(rawMaxMins) {
+    const base = Math.max(60, Math.round(rawMaxMins || 0));
+    let niceMaxMins;
+    if (base <= 60) {
+      niceMaxMins = 60;
+    } else if (base <= 120) {
+      niceMaxMins = 120;
+    } else {
+      const hrs = base / 60;
+      let stepHrs = 2;
+      if (hrs >= 100) stepHrs = 10;
+      else if (hrs >= 30) stepHrs = 4;
+      else stepHrs = 2;
+      niceMaxMins = Math.ceil(hrs / stepHrs) * stepHrs * 60;
+    }
+    const midMins = Math.round(niceMaxMins / 2);
+    return {
+      maxMins: niceMaxMins,
+      midMins,
+      maxLabel: fmtAxisTick(niceMaxMins),
+      midLabel: fmtAxisTick(midMins)
+    };
+  }
+
+  function normalizePeriodTitle(view) {
+    const raw = (view && view.periodTitle) || '游玩报告';
+    if (view && view.mode === 'week') {
+      return raw.replace(/(\d+)\s*月\s*(\d+)\s*日/g, '$1 月 $2 日');
+    }
+    return raw;
+  }
+
+  function normalizeStreakRangeText(raw, isOverview) {
+    const s = String(raw || '').trim();
+    if (!s || isOverview) return s;
+    const singleCn = /^(\d{1,2})\s*月\s*(\d{1,2})\s*日$/.exec(s);
+    if (singleCn) {
+      return `${String(Number(singleCn[1])).padStart(2, '0')}.${String(Number(singleCn[2])).padStart(2, '0')}`;
+    }
+    const dotRange = /^(\d{1,2})\.(\d{1,2})\s*[–—-]\s*(\d{1,2})\.(\d{1,2})$/.exec(s);
+    if (dotRange) {
+      const p = v => String(Number(v)).padStart(2, '0');
+      return `${p(dotRange[1])}.${p(dotRange[2])} – ${p(dotRange[3])}.${p(dotRange[4])}`;
+    }
+    return s;
+  }
+
+  function formatCompactPeakDayDate(rawDate, isOverview) {
+    const s = String(rawDate || '').trim();
+    if (!s || s === '暂无记录' || s === '—') return s || '—';
+    if (isOverview) {
+      const mFull = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(s);
+      if (mFull) return `${mFull[1].slice(2)}.${mFull[2]}.${mFull[3]}`;
+      return s;
+    }
+    const mCn = /^(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*·\s*(周[一二三四五六日]))?$/.exec(s);
+    if (mCn) {
+      const mm = String(Number(mCn[1])).padStart(2, '0');
+      const dd = String(Number(mCn[2])).padStart(2, '0');
+      return mCn[3] ? `${mm}.${dd} ${mCn[3]}` : `${mm}.${dd}`;
+    }
+    return s;
+  }
+
+  function buildOverviewTimelineComment(timeline, isYearlyTimeline, todayYear) {
+    const items = timeline || [];
+    if (items.length === 0) return '暂无游玩趋势演进数据。';
+
+    const activeItems = items.filter(t => (t.minutes || 0) > 0);
+    if (activeItems.length === 0) return '尚未记录到按日统计的游玩时长演进。';
+
+    const peak = [...activeItems].sort((a, b) => (b.minutes || 0) - (a.minutes || 0))[0];
+    if (!isYearlyTimeline) {
+      return `当前足迹分布于 ${activeItems.length} 个活跃月份，${peak.label}以 ${fmtDurationInline(peak.minutes)} 居全年之首。`;
+    }
+
+    if (items.length >= 2) {
+      const last = items[items.length - 1];
+      const prev = items[items.length - 2];
+      const lastLabel = String(last.label || '').replace(/\s+/g, '');
+      const prevLabel = String(prev.label || '').replace(/\s+/g, '');
+      const isOngoingYear = todayYear && String(last.key) === String(todayYear);
+
+      if ((prev.minutes || 0) > 0 && (last.minutes || 0) > 0) {
+        const diff = last.minutes - prev.minutes;
+        const pct = Math.round((Math.abs(diff) / prev.minutes) * 100);
+        const prefix = isOngoingYear ? `截至目前，${lastLabel}` : lastLabel;
+        if (Math.abs(diff) < 30 || pct === 0) {
+          return `${prefix}投入 ${fmtDurationInline(last.minutes)}，与 ${prevLabel}基本持平（活跃 ${last.activeDays || 0} 天）。`;
+        }
+        if (diff > 0) {
+          return `${prefix}较 ${prevLabel}增长 ${pct}%（+${fmtDurationInline(diff)}），累计活跃 ${last.activeDays || 0} 天。`;
+        }
+        return `${prefix}已投入 ${fmtDurationInline(last.minutes)}，较 ${prevLabel}低 ${pct}%（-${fmtDurationInline(Math.abs(diff))}）。`;
+      }
+      if ((last.minutes || 0) > 0 && (prev.minutes || 0) <= 0) {
+        return `${lastLabel}重启推作记录，累计投入 ${fmtDurationInline(last.minutes)}（活跃 ${last.activeDays || 0} 天）。`;
+      }
+    }
+
+    return `共跨越 ${activeItems.length} 个活跃年份，${String(peak.label || '').replace(/\s+/g, '')}以 ${fmtDurationInline(peak.minutes)} 创生涯峰值。`;
   }
 
   function safeCssUrl(url) {
@@ -388,12 +529,9 @@
     return `<span class="rating-pill" title="${ratingIsPersonal ? '个人评分' : '搜刮综合评分'}">★ ${esc(score)} <small style="opacity:0.78;font-weight:500">${prefix}</small></span>`;
   }
 
-  function renderStatusBadge(playStatus, playStatusLabel, completedInPeriod = false) {
-    if (completedInPeriod) {
-      return `<span class="status-pill is-played">本期通关</span>`;
-    }
+  function renderStatusBadge(playStatus, playStatusLabel) {
     const cls = playStatus === 'played' ? 'is-played' : (playStatus === 'playing' ? 'is-playing' : '');
-    return `<span class="status-pill ${cls}">${esc(playStatusLabel || '未标记')}</span>`;
+    return `<span class="status-pill ${cls}">${esc(normalizeStatusLabel(playStatus, playStatusLabel))}</span>`;
   }
 
   /* ================= TOOLTIP ENGINE ================= */
@@ -445,20 +583,19 @@
     if (els.tooltip) els.tooltip.hidden = true;
   }
 
-  function buildDayTooltipHtml(day, peakMinutes = 0) {
+  function buildDayTooltipHtml(day) {
     const wNames = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     const wName = wNames[day.weekdayIndex] || '';
-    const isPeak = !day.isFuture && peakMinutes > 0 && day.totalMinutes === peakMinutes;
     const totalStr = day.isFuture ? '未来日期' : (day.totalMinutes > 0 ? fmtDurationInline(day.totalMinutes) : '未游玩');
     let rowsHtml = '';
 
     if (day.breakdown && day.breakdown.length > 0) {
       const shown = day.breakdown.slice(0, 6);
       const dayTotal = Math.max(1, day.totalMinutes || 1);
-      rowsHtml = `<div class="tt-list">` + shown.map(item => `
+      rowsHtml = `<div class="tt-list">` + shown.map((item, idx) => `
         <div class="tt-row">
           <span class="tt-game">
-            <span class="tt-dot" style="background:${PALETTE_VARS[item.colorIndex] || PALETTE_VARS[5]}"></span>
+            <span class="tt-dot" style="opacity:${MONO_BLUE_STEPS[idx] ?? 0.28}"></span>
             <span class="tt-name">${esc(item.title)}</span>
           </span>
           <span class="tt-mins">${fmtDurationInline(item.minutes)}<span class="tt-pct">${fmtPct(item.minutes / dayTotal)}</span></span>
@@ -474,7 +611,7 @@
 
     return `
       <div class="tt-head">
-        <span class="tt-date">${esc(day.date)} · ${wName}${isPeak ? '<span class="tt-peak-badge">✦ 峰值</span>' : ''}</span>
+        <span class="tt-date">${esc(day.date)} · ${wName}</span>
         <span class="tt-total">${esc(totalStr)}</span>
       </div>
       ${rowsHtml}
@@ -495,33 +632,43 @@
 
   /* ================= HEADER & KPI RENDER ================= */
   function renderTopbarAndKpis(view) {
+    const isOverview = view.mode === 'overview';
     const eyebrowMap = {
       week: 'WEEKLY BRIEF · 自然周报',
       month: 'MONTHLY REPORT · 月度报告',
-      year: 'ANNUAL ALMANAC · 年度年鉴'
+      year: 'ANNUAL ALMANAC · 年度年鉴',
+      overview: 'LIFETIME OVERVIEW · 报告总览'
     };
     els.modeEyebrow.textContent = eyebrowMap[view.mode] || 'PLAY REPORT';
-    els.periodTitle.textContent = view.periodTitle || '游玩报告';
+    els.periodTitle.textContent = normalizePeriodTitle(view);
     els.periodSubtitle.textContent = view.periodSubtitle || '';
     els.headlineInsight.textContent = view.headlineInsight || '';
+    els.headlineInsight.title = view.headlineInsight || '';
 
-    if (els.navAnchorText) {
-      els.navAnchorText.textContent = formatNavAnchor(view);
-    } else {
-      els.navAnchorLabel.textContent = formatNavAnchor(view);
-    }
-    els.btnNext.disabled = !view.canGoNext;
-    if (els.btnCurrent) {
-      els.btnCurrent.disabled = !!view.isCurrentPeriod;
-      const curTip = view.mode === 'week' ? '回到本周' : (view.mode === 'year' ? '回到今年' : '回到本月');
-      els.btnCurrent.title = view.isCurrentPeriod ? `当前已处于${curTip.slice(2)}` : curTip;
-      els.btnCurrent.setAttribute('aria-label', curTip);
+    if (els.periodNav) els.periodNav.hidden = isOverview;
+    if (els.btnCurrent) els.btnCurrent.hidden = isOverview;
+
+    if (!isOverview) {
+      if (els.navAnchorText) {
+        els.navAnchorText.textContent = formatNavAnchor(view);
+      } else {
+        els.navAnchorLabel.textContent = formatNavAnchor(view);
+      }
+      els.btnNext.disabled = !view.canGoNext;
+      if (els.btnCurrent) {
+        els.btnCurrent.disabled = !!view.isCurrentPeriod;
+        const curTip = view.mode === 'week' ? '回到本周' : (view.mode === 'year' ? '回到今年' : '回到本月');
+        els.btnCurrent.title = view.isCurrentPeriod ? `当前已处于${curTip.slice(2)}` : curTip;
+        els.btnCurrent.setAttribute('aria-label', curTip);
+      }
     }
 
     const hasExportableData = !!(view.kpi && view.kpi.totalMinutes > 0 && view.games && view.games.length > 0);
     if (!els.btnExport.classList.contains('is-busy')) {
       els.btnExport.disabled = !hasExportableData;
-      els.btnExport.title = hasExportableData ? '导出当前周期 2x 高清总结长图' : '当前周期暂无游玩记录可导出';
+      els.btnExport.title = hasExportableData
+        ? (isOverview ? '导出全时段生涯总览 2x 高清长图' : '导出当前周期 2x 高清总结长图')
+        : '当前周期暂无游玩记录可导出';
     }
 
     document.querySelectorAll('.seg-btn').forEach(btn => {
@@ -534,6 +681,55 @@
     const totalParts = fmtDurationParts(kpi.totalMinutes);
     els.kpiTotalMain.textContent = totalParts.num;
     els.kpiTotalUnit.textContent = totalParts.unit;
+
+    if (isOverview) {
+      const ov = view.overview || {};
+      if (els.kpiTotalLabel) els.kpiTotalLabel.textContent = '生涯总时长';
+      if (els.kpiActiveAvgLabel) els.kpiActiveAvgLabel.textContent = '活跃日均时长';
+      if (els.kpiActiveAvgBadge) els.kpiActiveAvgBadge.textContent = '真实强度';
+      if (els.kpiActiveDaysLabel) els.kpiActiveDaysLabel.textContent = '累计活跃与连推';
+      if (els.kpiGamesLabel) els.kpiGamesLabel.textContent = '全库游玩统计';
+
+      els.kpiDeltaPill.textContent = ov.spanYearsText || '生涯累计';
+      els.kpiDeltaPill.className = 'delta-pill is-flat';
+      const legacyNote = (ov.legacyUnloggedMinutes || 0) > 0
+        ? ` · 含 ${fmtDurationInline(ov.legacyUnloggedMinutes)} 旧存档`
+        : (ov.earliestDate ? ` · 始于 ${ov.earliestDate.replace(/-/g, '.')}` : '');
+      els.kpiTotalSub.textContent = `累计 ${(kpi.totalMinutes || 0).toLocaleString()} 分钟${legacyNote}`;
+
+      const activeAvgParts = fmtDurationParts(kpi.activeDailyAvgMinutes);
+      els.kpiActiveAvgMain.textContent = activeAvgParts.num;
+      els.kpiActiveAvgUnit.textContent = `${activeAvgParts.unit} / 活跃日`;
+      const peakDayMins = ov.milestones && ov.milestones.peakDayMinutes ? ov.milestones.peakDayMinutes : 0;
+      els.kpiCalendarAvgSub.textContent = peakDayMins > 0
+        ? `历史单日峰值 ${fmtDurationInline(peakDayMins)}`
+        : `自然日均 ${fmtDurationInline(kpi.calendarDailyAvgMinutes)}`;
+
+      els.kpiActiveDaysMain.textContent = String(kpi.activeDays || 0);
+      const activeRate = kpi.elapsedCalendarDays > 0
+        ? Math.round((kpi.activeDays / kpi.elapsedCalendarDays) * 100)
+        : 0;
+      els.kpiActiveDaysUnit.textContent = activeRate > 0 ? `天活跃 (${activeRate}%)` : '天活跃';
+      els.kpiStreakBadge.textContent = `最长连续 ${kpi.longestStreakDays || 0} 天`;
+      els.kpiStreakSub.textContent = kpi.longestStreakDays > 0
+        ? `最长区间：${kpi.streakRangeText}`
+        : '暂无连续打卡记录';
+
+      const totalLib = ov.totalLibraryGames || kpi.newAddedCount || 0;
+      const completedAll = ov.completedGamesCount || kpi.completedInPeriodCount || 0;
+      const playedAll = ov.playedGamesCount || kpi.playedGamesCount || 0;
+      const compRate = playedAll > 0 ? Math.round((completedAll / playedAll) * 100) : 0;
+      els.kpiGamesMain.textContent = String(playedAll);
+      els.kpiCompletedBadge.textContent = `玩过 ${completedAll} 部`;
+      els.kpiNewAddedSub.textContent = `全库共 ${totalLib} 部 · 玩过占比 ${compRate}%`;
+      return;
+    }
+
+    if (els.kpiTotalLabel) els.kpiTotalLabel.textContent = '总游玩时长';
+    if (els.kpiActiveAvgLabel) els.kpiActiveAvgLabel.textContent = '活跃日均时长';
+    if (els.kpiActiveAvgBadge) els.kpiActiveAvgBadge.textContent = '真实强度';
+    if (els.kpiActiveDaysLabel) els.kpiActiveDaysLabel.textContent = '活跃与连续打卡';
+    if (els.kpiGamesLabel) els.kpiGamesLabel.textContent = '游玩作品统计';
 
     const prevLabel = view.mode === 'week' ? '上周' : (view.mode === 'year' ? '去年' : '上月');
     els.kpiTotalSub.textContent = `累计 ${(kpi.totalMinutes || 0).toLocaleString()} 分钟 · ${prevLabel} ${fmtDurationInline(kpi.prevTotalMinutes || 0)}`;
@@ -553,11 +749,11 @@
     els.kpiActiveDaysUnit.textContent = `天活跃 (${activeRate}%)`;
     els.kpiStreakBadge.textContent = `最长连续 ${kpi.longestStreakDays || 0} 天`;
     els.kpiStreakSub.textContent = kpi.longestStreakDays > 0
-      ? `连续打卡区间：${kpi.streakRangeText}`
+      ? `连续打卡区间：${normalizeStreakRangeText(kpi.streakRangeText, false)}`
       : '本期暂无连续打卡记录';
 
     els.kpiGamesMain.textContent = String(kpi.playedGamesCount || 0);
-    els.kpiCompletedBadge.textContent = `通关 ${kpi.completedInPeriodCount || 0} 部`;
+    els.kpiCompletedBadge.textContent = `玩过 ${kpi.completedInPeriodCount || 0} 部`;
     els.kpiNewAddedSub.textContent = `本期新入库 ${kpi.newAddedCount || 0} 部作品`;
   }
 
@@ -573,33 +769,11 @@
   }
 
   /* ================= SHARED CHART BUILDERS ================= */
-  function buildGameLegendHtml(games, singleRow = false, interactive = false) {
-    const shown = (games || []).slice(0, 5);
-    const interCls = interactive ? ' is-interactive' : '';
-    const legendItems = shown.map(g => `
-      <span class="legend-item${interCls}" ${interactive ? `data-legend-key="${esc(g.id)}" role="button" tabindex="0"` : ''} title="${esc(g.title)}${interactive ? '（悬停高亮，点击锁定）' : ''}">
-        <span class="legend-swatch" style="background:${PALETTE_VARS[g.colorIndex] || PALETTE_VARS[5]}"></span>
-        <span class="legend-name">${esc(g.title)}</span>
-      </span>
-    `);
-    if ((games || []).length > 5) {
-      legendItems.push(`
-        <span class="legend-item${interCls}" ${interactive ? `data-legend-key="__other__" role="button" tabindex="0"` : ''} title="其余 ${games.length - 5} 部作品${interactive ? '（悬停高亮，点击锁定）' : ''}">
-          <span class="legend-swatch" style="background:${PALETTE_VARS[5]}"></span>
-          <span class="legend-name">其余 ${games.length - 5} 部作品</span>
-        </span>
-      `);
-    }
-    if (legendItems.length === 0) return '<div class="chart-legend is-single-row"></div>';
-    return `<div class="chart-legend ${singleRow ? 'is-single-row' : ''}">${legendItems.join('')}</div>`;
-  }
+  function buildWeeklyBarsHtml(days) {
+    const rawPeak = Math.max(0, ...(days || []).map(d => d.totalMinutes || 0));
+    const axis = computeNiceAxisScale(rawPeak);
 
-  function buildStackedBarsHtml(days, games, isMonthMode, omitLegend = false) {
-    const rawPeak = Math.max(0, ...days.map(d => d.totalMinutes || 0));
-    const maxMins = Math.max(60, rawPeak);
-    const midMins = Math.round(maxMins / 2);
-
-    const barsHtml = days.map((d, idx) => {
+    const barsHtml = (days || []).map((d, idx) => {
       const isWeekend = d.weekdayIndex >= 5;
       const isPeak = rawPeak > 0 && d.totalMinutes === rawPeak;
       const cls = [
@@ -615,112 +789,133 @@
       } else if (!d.totalMinutes || d.totalMinutes <= 0) {
         stackHtml = `<div class="bar-stack is-empty"></div>`;
       } else {
-        const heightPct = Math.max(6, Math.min(100, (d.totalMinutes / maxMins) * 100));
-        const segs = d.breakdown.map(slice => {
-          const segPct = (slice.minutes / d.totalMinutes) * 100;
-          const color = PALETTE_VARS[slice.colorIndex] || PALETTE_VARS[5];
-          return `<div class="bar-seg" style="height:${segPct.toFixed(2)}%;background:${color}"></div>`;
-        }).join('');
-        const topValHtml = !isMonthMode
-          ? `<span class="bar-top-val">${esc(fmtCompactAxis(d.totalMinutes))}</span>`
-          : '';
+        const heightPct = Math.max(7, Math.min(100, (d.totalMinutes / axis.maxMins) * 100));
         stackHtml = `
           <div class="bar-stack-wrap" style="height:${heightPct.toFixed(2)}%">
-            ${topValHtml}
-            <div class="bar-stack">${segs}</div>
+            <span class="bar-top-val">${esc(fmtCompactAxis(d.totalMinutes))}</span>
+            <div class="bar-stack"><div class="week-bar-fill"></div></div>
           </div>
         `;
       }
 
-      const showXLabel = !isMonthMode || d.dayOfMonth === 1 || d.dayOfMonth % 3 === 0 || d.dayOfMonth === days.length || d.isToday;
-      const xText = isMonthMode ? String(d.dayOfMonth) : d.label;
-
       return `
         <div class="${cls}" data-tt-idx="${idx}">
           ${stackHtml}
-          <span class="bar-x-label">${showXLabel ? esc(xText) : ''}</span>
+          <span class="bar-x-label">${esc(d.label)}</span>
         </div>
       `;
     }).join('');
 
-    const topOffset = isMonthMode ? 24 : 32;
-    const plotHtml = `
-      <div class="stacked-bars-plot ${isMonthMode ? 'is-month' : ''}">
+    const topOffset = 32;
+    return `
+      <div class="chart-wrap">
+        <div class="stacked-bars-plot is-week">
+          <div class="plot-guide-line" style="bottom:calc(100% - ${topOffset}px)">
+            <span class="plot-guide-label">${axis.maxLabel}</span>
+          </div>
+          <div class="plot-guide-line" style="bottom:calc((100% - ${topOffset}px) / 2 + 13px)">
+            <span class="plot-guide-label">${axis.midLabel}</span>
+          </div>
+          ${barsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function buildMonthlyBarsHtml(days) {
+    const rawPeak = Math.max(0, ...(days || []).filter(d => !d.isFuture).map(d => d.totalMinutes || 0));
+    const axis = computeNiceAxisScale(rawPeak);
+
+    const barsHtml = (days || []).map((d, idx) => {
+      const isWeekend = d.weekdayIndex >= 5;
+      const isPeak = !d.isFuture && rawPeak > 0 && d.totalMinutes === rawPeak;
+      const cls = [
+        'bar-col',
+        d.isToday ? 'is-today' : '',
+        isPeak ? 'is-peak' : '',
+        isWeekend ? 'is-weekend' : ''
+      ].filter(Boolean).join(' ');
+
+      let stackHtml = '';
+      if (d.isFuture) {
+        stackHtml = `<div class="bar-stack is-future"></div>`;
+      } else if (!d.totalMinutes || d.totalMinutes <= 0) {
+        stackHtml = `<div class="bar-stack is-empty"></div>`;
+      } else {
+        const heightPct = Math.max(6, Math.min(100, (d.totalMinutes / axis.maxMins) * 100));
+        stackHtml = `
+          <div class="bar-stack-wrap" style="height:${heightPct.toFixed(2)}%">
+            <div class="bar-stack"><div class="week-bar-fill"></div></div>
+          </div>
+        `;
+      }
+
+      const showXLabel = d.dayOfMonth === 1 || d.dayOfMonth % 3 === 0 || d.dayOfMonth === days.length || d.isToday;
+
+      return `
+        <div class="${cls}" data-tt-idx="${idx}">
+          ${stackHtml}
+          <span class="bar-x-label">${showXLabel ? esc(String(d.dayOfMonth)) : ''}</span>
+        </div>
+      `;
+    }).join('');
+
+    const topOffset = 24;
+    return `
+      <div class="stacked-bars-plot is-month">
         <div class="plot-guide-line" style="bottom:calc(100% - ${topOffset}px)">
-          <span class="plot-guide-label">${fmtCompactAxis(maxMins)}</span>
+          <span class="plot-guide-label">${axis.maxLabel}</span>
         </div>
         <div class="plot-guide-line" style="bottom:calc((100% - ${topOffset}px) / 2 + 13px)">
-          <span class="plot-guide-label">${fmtCompactAxis(midMins)}</span>
+          <span class="plot-guide-label">${axis.midLabel}</span>
         </div>
         ${barsHtml}
       </div>
     `;
-
-    if (omitLegend) return plotHtml;
-
-    return `
-      <div class="chart-wrap">
-        ${plotHtml}
-        ${(games || []).length > 0 ? buildGameLegendHtml(games, false) : ''}
-      </div>
-    `;
   }
 
-  function buildIntegratedGameRowHtml(g, barColor, hideRank = false) {
-    const truePct = Math.max(0, Math.min(100, (g.shareRatio || 0) * 100));
-    const barWidthStr = truePct > 0 ? `max(4px, ${truePct.toFixed(2)}%)` : '0%';
-    const ratingNote = g.ratingValue
-      ? ` · ★ ${Number(g.ratingValue).toFixed(g.ratingIsPersonal && Number.isInteger(g.ratingValue) ? 0 : 1)} ${g.ratingIsPersonal ? '个人' : '综合'}`
-      : '';
-    const gridStyle = hideRank ? 'style="grid-template-columns: 44px minmax(0, 1fr)"' : '';
-
+  function buildLightweightGameRowHtml(g, isOverview = false) {
+    const rankStr = String(g.rank).padStart(2, '0');
+    const daysMeta = g.activeDays > 0 ? `活跃 ${g.activeDays} 天` : '历史累计';
     return `
-      <div class="game-row is-compact-card clickable-game" ${gridStyle} data-game-id="${esc(g.id)}" title="点击查看《${esc(g.title)}》详情">
-        ${hideRank ? '' : `<span class="game-row-rank">#${String(g.rank).padStart(2, '0')}</span>`}
-        ${buildCoverInnerHtml(g.coverUrl, g.title, 'game-row-thumb')}
-        <div class="compact-card-main">
-          <div class="compact-card-top">
-            <div class="compact-card-title-group">
-              <span class="legend-swatch" style="background:${barColor};border-radius:99px;width:7px;height:7px"></span>
-              <span class="game-row-title">${esc(g.title)}</span>
-              ${renderStatusBadge(g.playStatus, g.playStatusLabel, g.completedInPeriod)}
-            </div>
-            <span class="game-row-hours tabular">${fmtDurationInline(g.minutes)}</span>
+      <div class="honor-dir-row clickable-game" data-game-id="${esc(g.id)}" title="点击查看《${esc(g.title)}》详情">
+        <span class="honor-dir-rank">${rankStr}</span>
+        ${buildCoverInnerHtml(g.coverUrl, g.title, 'honor-dir-cover')}
+        <div class="honor-dir-info">
+          <span class="honor-dir-title">${esc(g.title)}</span>
+          <div class="honor-dir-sub">
+            <span class="honor-dir-dev">${esc(g.developer)} · ${daysMeta}</span>
+            ${renderQuietStatus(g.playStatus, g.playStatusLabel, !isOverview && g.completedInPeriod)}
+            ${renderQuietRating(g.ratingValue, g.ratingIsPersonal)}
           </div>
-          <div class="compact-card-meta">
-            <span class="game-row-sub">${esc(g.developer)} · 活跃 ${g.activeDays} 天${esc(ratingNote)}</span>
-            <span class="game-row-pct tabular">占 ${fmtPct(g.shareRatio)}</span>
-          </div>
-          <div class="progress-track" style="height:4px">
-            <div class="progress-fill" style="width:${barWidthStr};background:${barColor}"></div>
-          </div>
+        </div>
+        <div class="honor-dir-right">
+          <span class="honor-dir-hours">${fmtDurationInline(g.minutes)}</span>
+          <span class="honor-dir-share">占 ${fmtPct(g.shareRatio)}</span>
         </div>
       </div>
     `;
   }
 
-  function buildGameRowsHtml(gamesSlice, limitCount, options = {}) {
+  function buildLightweightGameListHtml(gamesSlice, limitCount, options = {}) {
     const useTwoCol = !!options.twoCol;
-    const useEntityPalette = !!options.useEntityPalette;
+    const isOverview = !!options.isOverview;
     const shouldCollapse = !state.expandedRanking && gamesSlice.length > limitCount;
     const visible = shouldCollapse ? gamesSlice.slice(0, limitCount) : gamesSlice;
 
-    const rows = visible.map(g => {
-      const color = useEntityPalette
-        ? ENTITY_PALETTE_VARS[(g.rank - 1) % ENTITY_PALETTE_VARS.length]
-        : (PALETTE_VARS[g.colorIndex] || PALETTE_VARS[0]);
-      return buildIntegratedGameRowHtml(g, color, false);
-    }).join('');
+    const rows = visible.map(g => buildLightweightGameRowHtml(g, isOverview)).join('');
 
     let toggleBtn = '';
     if (gamesSlice.length > limitCount) {
+      const totalCount = gamesSlice.length + (gamesSlice[0]?.rank > 1 ? gamesSlice[0].rank - 1 : 0);
       const label = state.expandedRanking
-        ? '收起完整列表'
-        : `展开其余 ${gamesSlice.length - limitCount} 部作品（共 ${gamesSlice.length + (gamesSlice[0]?.rank > 1 ? gamesSlice[0].rank - 1 : 0)} 部）`;
+        ? '收起完整目录'
+        : `展开其余 ${gamesSlice.length - limitCount} 部作品（共 ${totalCount} 部）`;
       toggleBtn = `<button type="button" class="expand-toggle-btn" id="btnToggleExpand">${esc(label)}</button>`;
     }
 
-    return `<div class="game-list ${useTwoCol ? 'is-two-col' : ''}">${rows}</div>${toggleBtn}`;
+    const singleCls = (!useTwoCol || visible.length === 1) ? ' is-single-col' : '';
+    return `<div class="honor-dir-grid${singleCls}">${rows}</div>${toggleBtn}`;
   }
 
   /**
@@ -734,41 +929,36 @@
 
     const studiosInnerHtml = studios.length > 0
       ? `<div class="studio-list">` + studios.map((s, idx) => {
-          const stColor = ENTITY_PALETTE_VARS[idx % ENTITY_PALETTE_VARS.length];
+          const op = MONO_BLUE_STEPS[idx] ?? 0.34;
           return `
             <div class="studio-row">
               <div class="studio-row-top">
-                <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px">
-                  <span class="legend-swatch" style="background:${stColor};border-radius:99px;width:7px;height:7px"></span>
+                <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center">
                   <span class="studio-name">${idx + 1}. ${esc(s.name)}</span>
                   <span class="studio-rep">《${esc(s.representativeGame)}》${s.gamesCount > 1 ? `等 ${s.gamesCount} 部` : ''}</span>
                 </div>
                 <span class="studio-meta">${fmtDurationInline(s.minutes)} · 占 ${fmtPct(s.shareRatio)}</span>
               </div>
               <div class="progress-track" style="height:4.5px">
-                <div class="progress-fill" style="width:max(4px, ${((s.shareRatio || 0) * 100).toFixed(2)}%);background:${stColor}"></div>
+                <div class="progress-fill" style="width:max(4px, ${((s.shareRatio || 0) * 100).toFixed(2)}%);background:var(--accent-primary);opacity:${op}"></div>
               </div>
             </div>
           `;
         }).join('') + `</div>`
-      : `<div style="font-size:12px;color:var(--text-muted)">${esc(periodWord)}涉猎作品暂未登记制作会社信息</div>`;
+      : `<div style="font-size:12px;color:var(--text-muted)">${esc(periodWord)}游玩作品暂未登记制作会社信息</div>`;
 
     const tagsInnerHtml = tags.length > 0
       ? `
         <div class="tag-cloud" style="margin-top:2px">
-          ${tags.map((t, idx) => {
-            const dotColor = ENTITY_PALETTE_VARS[(idx + 2) % ENTITY_PALETTE_VARS.length];
-            return `
-              <span class="tag-capsule ${idx < 3 ? 'is-top' : ''}" title="#${esc(t.name)}">
-                ${idx < 4 ? `<span class="legend-swatch" style="background:${dotColor};border-radius:99px;width:6.5px;height:6.5px"></span>` : ''}
-                <span class="tag-capsule-label">#${esc(t.name)}</span>
-                <span class="tag-capsule-hrs">${fmtCompactAxis(t.minutes)}</span>
-              </span>
-            `;
-          }).join('')}
+          ${tags.map((t, idx) => `
+            <span class="tag-capsule ${idx < 3 ? 'is-top' : ''}" title="#${esc(t.name)}">
+              <span class="tag-capsule-label">#${esc(t.name)}</span>
+              <span class="tag-capsule-hrs">${fmtCompactAxis(t.minutes)}</span>
+            </span>
+          `).join('')}
         </div>
       `
-      : `<div style="font-size:12px;color:var(--text-muted)">${esc(periodWord)}涉猎作品暂未包含题材标签</div>`;
+      : `<div style="font-size:12px;color:var(--text-muted)">${esc(periodWord)}游玩作品暂未包含题材标签</div>`;
 
     return `
       <section class="bento-card col-12">
@@ -801,8 +991,9 @@
 
   /* ================= EMPTY STATE ================= */
   function renderEmptyState(view) {
+    const isOverview = view.mode === 'overview';
     let jumpLatestAnchor = null;
-    if (state.dataset && state.dataset.librarySummary && state.dataset.librarySummary.latestPlayDate) {
+    if (!isOverview && state.dataset && state.dataset.librarySummary && state.dataset.librarySummary.latestPlayDate) {
       const latest = state.dataset.librarySummary.latestPlayDate; // yyyy-MM-dd
       if (view.mode === 'year') jumpLatestAnchor = latest.slice(0, 4);
       else if (view.mode === 'month') jumpLatestAnchor = latest.slice(0, 7);
@@ -817,7 +1008,7 @@
             <path d="M8 2v4M16 2v4M3 10h18" />
           </svg>
         </div>
-        <h2 class="empty-title">该周期尚未记录游玩时光</h2>
+        <h2 class="empty-title">${isOverview ? '尚未积累游玩记录' : '该周期尚未记录游玩时光'}</h2>
         <p class="empty-desc">${esc(view.headlineInsight || '你可以切换到过往周期回顾足迹，或在 PotatoVN 启动任意一部作品开启新的记录。')}</p>
         ${jumpLatestAnchor && jumpLatestAnchor !== view.anchor
           ? `<button type="button" class="ghost-btn" id="btnJumpLatest" style="margin-top:8px">跳至最近活跃周期 (${esc(jumpLatestAnchor)})</button>`
@@ -848,32 +1039,56 @@
       ? `平日 ${fmtCompactAxis(weekdayMins)} · 周末 ${fmtCompactAxis(weekendMins)}`
       : (weekendMins > 0 ? `集中于周末 (${fmtCompactAxis(weekendMins)})` : `集中于工作日 (${fmtCompactAxis(weekdayMins)})`);
 
-    const secondarySectionHtml = restGames.length > 0
-      ? `
-        <div style="border-top:1px solid var(--border-hairline);padding-top:14px;display:flex;flex-direction:column;gap:8px">
-          <div class="mini-section-label" style="margin-bottom:2px">
+    const heroDurParts = fmtDurationParts(hero.minutes);
+    const heroSharePct = Math.max(3, Math.min(100, (hero.shareRatio || 0) * 100));
+    const heroAvgLine = hero.activeDays > 0
+      ? `<span>日均 ${fmtDurationInline(Math.round(hero.minutes / hero.activeDays))}</span>`
+      : '';
+
+    let secondarySectionHtml = '';
+    if (restGames.length > 0) {
+      const shouldCollapse = view.games.length > 6 && !state.expandedRanking;
+      const visibleRest = shouldCollapse ? restGames.slice(0, 4) : restGames;
+      const hiddenCount = restGames.length - visibleRest.length;
+      const toggleBtnHtml = view.games.length > 6
+        ? `<button type="button" class="expand-toggle-btn" id="btnToggleExpand">${
+            state.expandedRanking
+              ? '收起完整列表'
+              : `展开其余 ${hiddenCount} 部作品（共 ${view.games.length} 部）`
+          }</button>`
+        : '';
+
+      secondarySectionHtml = `
+        <div style="border-top:1px solid var(--border-hairline);padding-top:12px;display:flex;flex-direction:column;gap:6px">
+          <div class="mini-section-label" style="margin-bottom:0">
             <span>本周同游作品</span>
             <span>其余 ${restGames.length} 部</span>
           </div>
-          <div class="game-list">
-            ${restGames.slice(0, 4).map(g => buildIntegratedGameRowHtml(g, PALETTE_VARS[g.colorIndex] || PALETTE_VARS[0], false)).join('')}
+          <div class="honor-dir-grid is-single-col">
+            ${visibleRest.map(g => buildLightweightGameRowHtml(g, false)).join('')}
           </div>
-        </div>
-      `
-      : `
-        <div class="rhythm-strip" style="margin-top:2px">
-          <span class="rhythm-dot"></span>
-          <span>本周 100% 游玩时光均倾注于此部作品，单作活跃日均 ${fmtDurationInline(Math.round(hero.minutes / Math.max(1, hero.activeDays)))}。</span>
+          ${toggleBtnHtml}
         </div>
       `;
+    } else {
+      secondarySectionHtml = `
+        <div class="week-solo-card">
+          <div class="week-solo-title">
+            <span class="rhythm-dot"></span>
+            <span>100% 专一沉浸周期</span>
+          </div>
+          <div class="week-solo-sub">单作活跃日均 ${fmtDurationInline(Math.round(hero.minutes / Math.max(1, hero.activeDays)))} · 独享本周全部推作时光</div>
+        </div>
+      `;
+    }
 
     els.bentoStage.innerHTML = `
-      <!-- Left 7 Cols: 7-Day Stacked Rounded Bar Chart + Pulse Metrics + Rhythm Brief -->
+      <!-- Left 7 Cols: 7-Day Primary-Blue Rhythm Bar Chart + Pulse Metrics + Rhythm Brief -->
       <section class="bento-card col-7" style="display:flex;flex-direction:column;gap:14px">
         <div class="card-header" style="margin-bottom:0">
           <div class="card-title-wrap">
             <h2 class="card-title">本周每日节奏</h2>
-            <span class="card-subtitle">周一至周日各作品投入分布，悬停柱体查看当日分钟明细</span>
+            <span class="card-subtitle">周一至周日每日投入走势，悬停柱体查看当日作品明细</span>
           </div>
           <span class="kpi-subtle-tag">自然周 · 7 Days</span>
         </div>
@@ -891,131 +1106,77 @@
             <span class="week-pulse-val">${view.kpi.activeDays} / ${view.kpi.elapsedCalendarDays} 天已打卡</span>
           </div>
         </div>
-        ${buildStackedBarsHtml(view.days, view.games, false)}
+        ${buildWeeklyBarsHtml(view.days)}
         <div class="rhythm-strip">
           <span class="rhythm-dot"></span>
           <span>${esc(view.rhythmComment)}</span>
         </div>
       </section>
 
-      <!-- Right 5 Cols: Weekly Hero Showcase + Unified Companion Games (Zero Duplication!) -->
-      <section class="bento-card col-5 week-hero-card has-ambient-glow" id="weekHeroCard">
-        <div class="card-header" style="margin-bottom:2px">
+      <!-- Right 5 Cols: Weekly Collector 01 Card + Inline Companion Directory -->
+      <section class="bento-card col-5 week-hero-card" id="weekHeroCard">
+        <div class="card-header" style="margin-bottom:0">
           <div class="card-title-wrap">
-            <h2 class="card-title">本周主打与作品单</h2>
+            <h2 class="card-title">本周游玩排行</h2>
             <span class="card-subtitle">点击任意作品卡片可直达详情页</span>
           </div>
-          <span class="kpi-subtle-tag">共 ${view.games.length} 部</span>
+          <span class="kpi-subtle-tag">本周共 ${view.games.length} 部</span>
         </div>
 
-        <div class="hero-showcase clickable-game" data-game-id="${esc(hero.id)}" title="点击查看《${esc(hero.title)}》详情">
-          ${buildCoverInnerHtml(hero.coverUrl, hero.title)}
-          <div class="hero-meta">
-            <div>
-              <span class="rank-kicker">#01 本周主打</span>
-              <h3 class="hero-game-title">${esc(hero.title)}</h3>
-              <div class="hero-game-studio">${esc(hero.developer)} · 本周陪伴 ${hero.activeDays} 天</div>
-            </div>
-            <div class="badge-row">
-              ${renderStatusBadge(hero.playStatus, hero.playStatusLabel, hero.completedInPeriod)}
-              ${renderRatingBadge(hero.ratingValue, hero.ratingIsPersonal)}
-            </div>
-            <div class="hero-stats-bar">
-              <div class="hero-stats-nums">
-                <span class="hero-hours">${fmtDurationParts(hero.minutes).num}<small>${fmtDurationParts(hero.minutes).unit}</small></span>
-                <span class="hero-share">占本周 ${fmtPct(hero.shareRatio)}</span>
+        <article class="honor-champ-card week-champ-card clickable-game" id="weekChampCard" data-game-id="${esc(hero.id)}" title="点击查看《${esc(hero.title)}》详情">
+          <div class="honor-champ-layout">
+            ${buildCoverInnerHtml(hero.coverUrl, hero.title, 'honor-champ-cover')}
+            <div class="honor-champ-meta">
+              <div class="honor-champ-top">
+                <div class="honor-champ-kicker-row">
+                  <span class="rank-kicker">01 本周最常玩</span>
+                  ${renderQuietRating(hero.ratingValue, hero.ratingIsPersonal)}
+                </div>
+                <h3 class="honor-champ-title">${esc(hero.title)}</h3>
+                <div class="honor-champ-dev">${esc(hero.developer)} · 本周陪伴 ${hero.activeDays} 天</div>
+                <div class="honor-champ-submeta">
+                  ${renderQuietStatus(hero.playStatus, hero.playStatusLabel)}
+                  ${heroAvgLine}
+                </div>
               </div>
-              <div class="progress-track">
-                <div class="progress-fill" style="width:${Math.max(5, Math.round(hero.shareRatio * 100))}%;background:${PALETTE_VARS[0]}"></div>
+              <div class="honor-champ-foot">
+                <div class="honor-champ-nums">
+                  <span class="honor-champ-hours">${heroDurParts.num}<small>${heroDurParts.unit}</small></span>
+                  <span class="honor-champ-share">占本周 ${fmtPct(hero.shareRatio)}</span>
+                </div>
+                <div class="honor-gold-ruler-track">
+                  <div class="honor-gold-ruler-fill" style="width:${heroSharePct.toFixed(2)}%"></div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </article>
 
         ${secondarySectionHtml}
       </section>
 
-      ${restGames.length > 4 ? `
-        <section class="bento-card col-12">
-          <div class="card-header">
-            <div class="card-title-wrap">
-              <h2 class="card-title">更多本周涉猎作品</h2>
-              <span class="card-subtitle">排名 #06 及之后的作品记录</span>
-            </div>
-          </div>
-          ${buildGameRowsHtml(restGames.slice(4), 8, { twoCol: restGames.slice(4).length >= 2 })}
-        </section>
-      ` : ''}
-
       ${buildPeriodPortraitCardHtml(view, '本周')}
     `;
 
-    applyAmbientGlow(document.getElementById('weekHeroCard'), hero.coverUrl || hero.headerUrl);
+    applyAmbientGlow(document.getElementById('weekChampCard'), hero.coverUrl || hero.headerUrl);
     bindTooltipTargets(els.bentoStage, idx => buildDayTooltipHtml(view.days[idx]));
   }
 
   /* ================= 2. MONTHLY VIEW ================= */
-  function groupDayBreakdownByLegend(day, top5Ids) {
-    const list = [];
-    let otherMins = 0;
-    for (const s of (day.breakdown || [])) {
-      if (!s || s.minutes <= 0) continue;
-      if (top5Ids.has(s.id)) {
-        list.push({ key: s.id, minutes: s.minutes, colorIndex: s.colorIndex });
-      } else {
-        otherMins += s.minutes;
-      }
+  function buildMonthFootprintSummary(view) {
+    const pastDays = (view.days || []).filter(d => !d.isFuture && (d.totalMinutes || 0) > 0);
+    const kpi = view.kpi || {};
+    if (pastDays.length === 0) {
+      return '本月暂无游玩记录';
     }
-    if (otherMins > 0) {
-      list.push({ key: '__other__', minutes: otherMins, colorIndex: 5 });
-    }
-    return list;
+    const peakDay = pastDays.reduce((best, cur) => ((cur.totalMinutes || 0) > (best.totalMinutes || 0) ? cur : best), pastDays[0]);
+    const wNames = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const wName = wNames[peakDay.weekdayIndex] || '';
+    const dateShort = peakDay.date ? peakDay.date.slice(5).replace('-', '.') : `${peakDay.dayOfMonth} 日`;
+    return `单日峰值 ${dateShort} ${wName}（${fmtDurationInline(peakDay.totalMinutes)}）· 本月活跃 ${kpi.activeDays || pastDays.length} / ${kpi.elapsedCalendarDays || (view.days || []).length} 天`;
   }
 
-  function computeMonthHeatLevelMeta(days) {
-    const pastDays = (days || []).filter(d => !d.isFuture);
-    const nonZero = pastDays.map(d => d.totalMinutes || 0).filter(m => m > 0).sort((a, b) => a - b);
-
-    let t1 = 30, t2 = 90, t3 = 180;
-    if (nonZero.length > 0) {
-      const q = p => {
-        const idx = (nonZero.length - 1) * p;
-        const lo = Math.floor(idx);
-        const hi = Math.ceil(idx);
-        return lo === hi ? nonZero[lo] : nonZero[lo] + (nonZero[hi] - nonZero[lo]) * (idx - lo);
-      };
-      t1 = Math.max(15, q(0.28));
-      t2 = Math.max(t1 + 15, q(0.58));
-      t3 = Math.max(t2 + 20, q(0.84));
-    }
-
-    const counts = [0, 0, 0, 0, 0];
-    const minsByLv = [[], [], [], [], []];
-    pastDays.forEach(d => {
-      const lv = Math.max(0, Math.min(4, d.level || 0));
-      counts[lv]++;
-      if (d.totalMinutes > 0) minsByLv[lv].push(d.totalMinutes);
-    });
-
-    const fmtRange = (lv, fallbackText) => {
-      const arr = minsByLv[lv];
-      if (!arr || arr.length === 0) return fallbackText;
-      const mn = Math.min(...arr);
-      const mx = Math.max(...arr);
-      return mn === mx ? fmtDurationInline(mn) : `${fmtCompactAxis(mn)} – ${fmtCompactAxis(mx)}`;
-    };
-
-    const r1 = Math.round(t1), r2 = Math.round(t2), r3 = Math.round(t3);
-    return [
-      { level: 0, title: '未游玩', range: '0 分钟', count: counts[0] },
-      { level: 1, title: 'L1 · 轻度推作', range: fmtRange(1, `≤ ${fmtCompactAxis(r1)}`), count: counts[1] },
-      { level: 2, title: 'L2 · 常规游玩', range: fmtRange(2, `${fmtCompactAxis(r1)} – ${fmtCompactAxis(r2)}`), count: counts[2] },
-      { level: 3, title: 'L3 · 深度沉浸', range: fmtRange(3, `${fmtCompactAxis(r2)} – ${fmtCompactAxis(r3)}`), count: counts[3] },
-      { level: 4, title: 'L4 · 峰值畅玩', range: fmtRange(4, `> ${fmtCompactAxis(r3)}`), count: counts[4] }
-    ];
-  }
-
-  function buildMonthCalendarHtml(days, games) {
+  function buildMonthCalendarHtml(days) {
     const wHeads = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
       .map((w, i) => `<div class="month-cal-head${i >= 5 ? ' is-weekend' : ''}">${w}</div>`).join('');
 
@@ -1027,15 +1188,9 @@
     const padStartHtml = Array.from({ length: leadPads }, () => `<div class="month-cal-cell is-pad"></div>`).join('');
     const padEndHtml = Array.from({ length: trailPads }, () => `<div class="month-cal-cell is-pad"></div>`).join('');
 
-    const top5Ids = new Set((games || []).slice(0, 5).map(g => g.id));
-
     const cellsHtml = days.map((d, idx) => {
       const isActive = !d.isFuture && d.totalMinutes > 0;
       const heatLvl = d.isFuture ? 0 : (d.level || 0);
-      const grouped = isActive ? groupDayBreakdownByLegend(d, top5Ids) : [];
-      const leadColor = grouped.length > 0
-        ? (PALETTE_VARS[grouped[0].colorIndex] || PALETTE_VARS[5])
-        : '';
 
       const cls = [
         'month-cal-cell',
@@ -1045,21 +1200,14 @@
       ].filter(Boolean).join(' ');
 
       const hrsTag = isActive ? fmtCompactAxis(d.totalMinutes) : '';
-      const pipsHtml = grouped.length > 0
-        ? `<span class="cal-day-pips">` + grouped.slice(0, 3).map(seg =>
-            `<span class="cal-pip" data-seg-key="${esc(seg.key)}" style="background:${PALETTE_VARS[seg.colorIndex] || PALETTE_VARS[5]}"></span>`
-          ).join('') + `</span>`
-        : '';
-      const styleAttr = leadColor ? ` style="--cell-lead-color:${leadColor}"` : '';
 
       return `
-        <div class="${cls}"${styleAttr} data-tt-idx="${idx}" data-cal-level="${d.isFuture ? -1 : heatLvl}" data-default-hrs="${esc(hrsTag)}">
+        <div class="${cls}" data-tt-idx="${idx}">
           <span class="cal-day-left">
             <span class="cal-day-num">${d.dayOfMonth}</span>
             ${d.isToday ? '<span class="cal-today-dot" title="今日"></span>' : ''}
           </span>
           <span class="cal-day-right">
-            ${pipsHtml}
             ${hrsTag ? `<span class="cal-day-hrs">${esc(hrsTag)}</span>` : ''}
           </span>
         </div>
@@ -1100,7 +1248,7 @@
         : `<div class="mini-bar-zero"></div>`;
       const weekAnchor = resolveMonthWeekAnchor(view.anchor, w);
       const canDrill = !!(weekAnchor && weekAnchor <= maxAllowedWeek);
-      const ttText = `${w.label} (${w.sublabel}) · ${fmtDurationInline(w.minutes)} (${w.activeDays}天活跃)`;
+      const ttText = `${w.label} (${w.sublabel}) · ${fmtDurationInline(w.minutes)} (${w.activeDays} 天活跃)`;
       return `
         <div class="mini-bar-item ${w.isPeak ? 'is-peak' : ''} ${canDrill ? 'is-drillable' : ''}"
              data-mini-tt="${esc(ttText)}"
@@ -1127,23 +1275,27 @@
 
     // Appreciation card data
     const app = view.appreciation || {};
-    const statusBarHtml = (app.statusDistribution || []).map(s => `
-      <div style="width:${Math.max(4, Math.round(s.shareRatio * 100))}%;background:${STATUS_COLORS[s.status] || STATUS_COLORS.none}" title="${esc(s.label)}: ${s.count} 部"></div>
-    `).join('');
+    const statusBarHtml = (app.statusDistribution || []).map(s => {
+      const stLabel = normalizeStatusLabel(s.status, s.label);
+      return `<div style="width:${Math.max(4, Math.round(s.shareRatio * 100))}%;background:${STATUS_COLORS[s.status] || STATUS_COLORS.none}" title="${esc(stLabel)}: ${s.count} 部"></div>`;
+    }).join('');
 
-    const statusLegendHtml = (app.statusDistribution || []).map(s => `
+    const statusLegendHtml = (app.statusDistribution || []).map(s => {
+      const stLabel = normalizeStatusLabel(s.status, s.label);
+      return `
       <span class="legend-item">
         <span class="legend-swatch" style="background:${STATUS_COLORS[s.status] || STATUS_COLORS.none}"></span>
-        <span>${esc(s.label)} <strong class="tabular">${s.count}</strong></span>
+        <span>${esc(stLabel)} <strong class="tabular">${s.count}</strong></span>
       </span>
-    `).join('');
+    `;
+    }).join('');
 
     const avgRatingText = app.averageRating
       ? `★ ${Number(app.averageRating).toFixed(1)}`
       : '暂无评分';
     const avgRatingLabel = app.averageRating
-      ? (app.ratingIsPersonal ? `个人均分 (${app.ratedCount}部)` : `综合均分 (${app.ratedCount}部)`)
-      : '本月涉猎作品均分';
+      ? (app.ratingIsPersonal ? `个人均分 (${app.ratedCount} 部)` : `综合均分 (${app.ratedCount} 部)`)
+      : '本月游玩作品均分';
 
     const overflowAddedCount = Math.max(0, (view.kpi.newAddedCount || 0) - ((app.newAddedGames && app.newAddedGames.length) || 0));
     const newAddedHtml = (app.newAddedGames && app.newAddedGames.length > 0)
@@ -1156,98 +1308,60 @@
       : `<div style="font-size:12px;color:var(--text-muted)">本月暂未购入或登记新作品</div>`;
 
     const isCalendar = state.monthChartStyle === 'calendar';
-    const monthPeakMins = Math.max(0, ...(view.days || []).filter(d => !d.isFuture).map(d => d.totalMinutes || 0));
-    const levelMeta = computeMonthHeatLevelMeta(view.days);
+    const monthFooterSummary = buildMonthFootprintSummary(view);
     const monthChartRightFooter = isCalendar
-      ? ''
+      ? `<span class="month-chart-footer-right">
+           <span class="month-cal-mini-scale" aria-hidden="true">
+             <span>少</span>
+             <span class="cal-scale-box cal-heat-lvl-0"></span>
+             <span class="cal-scale-box cal-heat-lvl-1"></span>
+             <span class="cal-scale-box cal-heat-lvl-2"></span>
+             <span class="cal-scale-box cal-heat-lvl-3"></span>
+             <span class="cal-scale-box cal-heat-lvl-4"></span>
+             <span>多</span>
+           </span>
+           <span class="chart-footer-hint">悬停日期查看当日明细</span>
+         </span>`
       : `<span class="chart-footer-hint">悬停柱体查看当日明细</span>`;
 
     els.bentoStage.innerHTML = `
-      <!-- Row 1 (12 Cols): Daily Stacked Bar Chart / Calendar Heatmap Toggle (Strict Equal Height!) -->
+      <!-- Row 1 (12 Cols): Daily Monochrome Blue Bar Chart / Calendar Heatmap Toggle (Strict Equal Height!) -->
       <section class="bento-card col-12" id="monthChartCard">
         <div class="card-header">
           <div class="card-title-wrap">
             <h2 class="card-title">当月每日足迹</h2>
-            <span class="card-subtitle">全月 ${view.days.length} 天游玩密度与主力作品构成</span>
+            <span class="card-subtitle">全月 ${view.days.length} 天每日投入走势与节奏分布</span>
           </div>
           <div class="mini-segmented" role="tablist" aria-label="月度图表视图切换">
-            <button type="button" class="mini-seg-btn ${!isCalendar ? 'is-active' : ''}" data-month-chart="bars">堆叠柱状图</button>
+            <button type="button" class="mini-seg-btn ${!isCalendar ? 'is-active' : ''}" data-month-chart="bars">每日柱状图</button>
             <button type="button" class="mini-seg-btn ${isCalendar ? 'is-active' : ''}" data-month-chart="calendar">月历热力图</button>
           </div>
         </div>
         <div class="month-chart-shell">
           <div class="month-chart-stage">
             ${isCalendar
-              ? buildMonthCalendarHtml(view.days, view.games)
-              : buildStackedBarsHtml(view.days, view.games, true, true)}
+              ? buildMonthCalendarHtml(view.days)
+              : buildMonthlyBarsHtml(view.days)}
           </div>
           <div class="month-chart-footer">
-            ${buildGameLegendHtml(view.games, true, isCalendar)}
+            <span class="month-chart-summary">
+              <span class="rhythm-dot"></span>
+              <span>${esc(monthFooterSummary)}</span>
+            </span>
             ${monthChartRightFooter}
           </div>
         </div>
       </section>
 
-      <!-- Row 2 (12 Cols): Monthly Hero + Unified Game Ranking (Tight natural height, zero empty void at any game count!) -->
-      <section class="bento-card col-12 has-ambient-glow" id="monthHeroCard" style="display:flex;flex-direction:column;gap:14px">
-        <div class="card-header" style="margin-bottom:0">
-          <div class="card-title-wrap">
-            <h2 class="card-title">本月主打与作品排行</h2>
-            <span class="card-subtitle">按当月实际投入时长排序，点击任意作品可直达详情页</span>
-          </div>
-          <span class="kpi-subtle-tag">共 ${view.games.length} 部参演</span>
-        </div>
-
-        <div class="month-hero-banner clickable-game" data-game-id="${esc(hero.id)}" title="点击查看《${esc(hero.title)}》详情">
-          <div class="hero-showcase">
-            ${buildCoverInnerHtml(hero.coverUrl, hero.title)}
-            <div class="hero-meta">
-              <div>
-                <span class="rank-kicker">#01 本月主打</span>
-                <h3 class="hero-game-title">${esc(hero.title)}</h3>
-                <div class="hero-game-studio">${esc(hero.developer)} · 本月活跃 ${hero.activeDays} 天</div>
-              </div>
-              <div class="badge-row">
-                ${renderStatusBadge(hero.playStatus, hero.playStatusLabel, hero.completedInPeriod)}
-                ${renderRatingBadge(hero.ratingValue, hero.ratingIsPersonal)}
-              </div>
-              <div class="hero-stats-bar">
-                <div class="hero-stats-nums">
-                  <span class="hero-hours">${fmtDurationParts(hero.minutes).num}<small>${fmtDurationParts(hero.minutes).unit}</small></span>
-                  <span class="hero-share">占全月 ${fmtPct(hero.shareRatio)}</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill" style="width:${Math.max(4, Math.round(hero.shareRatio * 100))}%;background:${PALETTE_VARS[0]}"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="month-hero-focus-grid">
-            <div class="month-hero-focus-tile">
-              <span class="month-hero-focus-lbl">单作活跃日均</span>
-              <span class="month-hero-focus-val">${fmtDurationInline(Math.round(hero.minutes / Math.max(1, hero.activeDays)))}</span>
-              <span class="month-hero-focus-sub">主打作品日均强度</span>
-            </div>
-            <div class="month-hero-focus-tile">
-              <span class="month-hero-focus-lbl">当月陪伴密度</span>
-              <span class="month-hero-focus-val">${hero.activeDays} / ${Math.max(1, view.kpi.activeDays)} 天</span>
-              <span class="month-hero-focus-sub">覆盖 ${Math.round((hero.activeDays / Math.max(1, view.kpi.activeDays)) * 100)}% 活跃日</span>
-            </div>
-            <div class="month-hero-focus-tile span-2">
-              <span class="month-hero-focus-lbl">主创制作会社</span>
-              <span class="month-hero-focus-val">${esc(hero.developer || '未知会社')}</span>
-              <span class="month-hero-focus-sub">${view.games.length === 1 ? '独享本月全部推作时光' : `领衔本月 ${view.games.length} 部涉猎作品`}</span>
-            </div>
-          </div>
-        </div>
-
-        ${runnerUps.length > 0 ? `
-          <div style="border-top:1px solid var(--border-hairline);padding-top:14px">
-            ${buildGameRowsHtml(runnerUps, 6, { twoCol: runnerUps.length >= 2 })}
-          </div>
-        ` : ''}
-      </section>
+      <!-- Row 2 (12 Cols): Unified 1:1 Monthly Honor Hall (Solo Banner when 1 game, 1:1 Split + 05+ Directory when >= 2 games) -->
+      ${buildHonorHallSectionHtml(view, {
+        isOverview: false,
+        title: '本月游玩排行',
+        subtitle: '按当月实际投入时长排序，点击任意作品可直达详情页',
+        countBadge: `本月共 ${view.games.length} 部`,
+        champKicker: '01 本月最常玩',
+        sharePrefix: '占全月'
+      })}
 
       <!-- Row 3 Left (7 Cols): Intra-Month W1..W5 & Weekday Habits Side-by-Side -->
       <section class="bento-card col-7" style="display:flex;flex-direction:column;justify-content:space-between">
@@ -1296,7 +1410,7 @@
               <div class="val" style="color:var(--accent-gold)">${esc(avgRatingText)}</div>
             </div>
             <div class="mini-stat-box">
-              <div class="lbl">完结 / 涉猎进度</div>
+              <div class="lbl">玩过 / 本月游玩</div>
               <div class="val">${view.kpi.completedInPeriodCount} <small style="font-size:12px;font-weight:500;color:var(--text-muted)">/ ${view.games.length} 部</small></div>
             </div>
           </div>
@@ -1314,24 +1428,19 @@
       ${buildPeriodPortraitCardHtml(view, '本月')}
     `;
 
-    applyAmbientGlow(document.getElementById('monthHeroCard'), hero.coverUrl || hero.headerUrl);
-    bindTooltipTargets(els.bentoStage, idx => buildDayTooltipHtml(view.days[idx], monthPeakMins));
+    applyAmbientGlow(document.getElementById('honorChampCard'), hero.coverUrl || hero.headerUrl);
+    bindTooltipTargets(els.bentoStage, idx => buildDayTooltipHtml(view.days[idx]));
 
     els.bentoStage.querySelectorAll('[data-month-chart]').forEach(btn => {
       btn.addEventListener('click', () => {
         const style = btn.getAttribute('data-month-chart');
         if (style && style !== state.monthChartStyle) {
           state.monthChartStyle = style;
-          state.lockedLegendKey = null;
           saveMonthChartStyle(style, true);
           renderCurrentView();
         }
       });
     });
-
-    if (isCalendar) {
-      bindMonthCalendarLinkage(view, levelMeta);
-    }
 
     els.bentoStage.querySelectorAll('[data-drill-week]').forEach(el => {
       el.addEventListener('click', () => {
@@ -1343,140 +1452,6 @@
     });
 
     bindSimpleMiniTooltips(els.bentoStage);
-  }
-
-  function bindMonthCalendarLinkage(view, levelMeta) {
-    const calBody = document.getElementById('monthCalBody');
-    const chartCard = document.getElementById('monthChartCard');
-    const legendEl = chartCard ? chartCard.querySelector('.chart-legend') : null;
-    const scaleEl = document.getElementById('monthHeatScale');
-    if (!calBody || !chartCard) return;
-
-    const top5Ids = new Set((view.games || []).slice(0, 5).map(g => g.id));
-    const dayKeyMins = (view.days || []).map(d => {
-      const m = new Map();
-      if (!d.isFuture && d.breakdown) {
-        for (const s of d.breakdown) {
-          const k = top5Ids.has(s.id) ? s.id : '__other__';
-          m.set(k, (m.get(k) || 0) + (s.minutes || 0));
-        }
-      }
-      return m;
-    });
-
-    const cells = Array.from(calBody.querySelectorAll('.month-cal-cell[data-tt-idx]'));
-    const legendItems = legendEl ? Array.from(legendEl.querySelectorAll('.legend-item[data-legend-key]')) : [];
-    const scaleBoxes = scaleEl ? Array.from(scaleEl.querySelectorAll('.cal-scale-box[data-heat-level]')) : [];
-
-    // Validate locked key still exists in current month
-    if (state.lockedLegendKey && !legendItems.some(el => el.getAttribute('data-legend-key') === state.lockedLegendKey)) {
-      state.lockedLegendKey = null;
-    }
-
-    let hoverGameKey = null;
-    let hoverLevel = null;
-
-    function applyFilterState() {
-      const activeGameKey = hoverGameKey || state.lockedLegendKey;
-
-      // Update legend active/locked visual state
-      if (legendEl) {
-        legendEl.classList.toggle('has-active-filter', !!activeGameKey);
-      }
-      legendItems.forEach(item => {
-        const k = item.getAttribute('data-legend-key');
-        item.classList.toggle('is-active-filter', !!activeGameKey && k === activeGameKey);
-        item.classList.toggle('is-locked', !!state.lockedLegendKey && k === state.lockedLegendKey);
-      });
-
-      scaleBoxes.forEach(box => {
-        const lv = Number(box.getAttribute('data-heat-level'));
-        box.classList.toggle('is-active', hoverLevel !== null && lv === hoverLevel);
-      });
-
-      // Reset cell states
-      calBody.classList.remove('is-filtering-game', 'is-filtering-level');
-      cells.forEach(cell => {
-        cell.classList.remove('is-filter-match');
-        const hrsEl = cell.querySelector('.cal-day-hrs');
-        if (hrsEl) {
-          hrsEl.textContent = cell.getAttribute('data-default-hrs') || '';
-        }
-        cell.querySelectorAll('.cal-pip').forEach(pip => pip.classList.remove('is-seg-match'));
-      });
-
-      // Game legend filter (hover or click-locked)
-      if (activeGameKey) {
-        calBody.classList.add('is-filtering-game');
-        cells.forEach(cell => {
-          const idx = Number(cell.getAttribute('data-tt-idx'));
-          const gm = dayKeyMins[idx];
-          const mins = gm ? (gm.get(activeGameKey) || 0) : 0;
-          if (mins > 0) {
-            cell.classList.add('is-filter-match');
-            const hrsEl = cell.querySelector('.cal-day-hrs');
-            if (hrsEl) {
-              hrsEl.textContent = fmtCompactAxis(mins);
-            }
-            cell.querySelectorAll(`.cal-pip[data-seg-key="${CSS.escape(activeGameKey)}"]`).forEach(pip => {
-              pip.classList.add('is-seg-match');
-            });
-          }
-        });
-      }
-    }
-
-    legendItems.forEach(item => {
-      const key = item.getAttribute('data-legend-key');
-      item.addEventListener('mouseenter', () => {
-        hoverGameKey = key;
-        applyFilterState();
-      });
-      item.addEventListener('mouseleave', () => {
-        if (hoverGameKey === key) hoverGameKey = null;
-        applyFilterState();
-      });
-      item.addEventListener('click', evt => {
-        evt.stopPropagation();
-        state.lockedLegendKey = state.lockedLegendKey === key ? null : key;
-        applyFilterState();
-      });
-    });
-
-    scaleBoxes.forEach(box => {
-      const lv = Number(box.getAttribute('data-heat-level'));
-      const meta = levelMeta[lv];
-      box.addEventListener('mouseenter', () => {
-        hoverLevel = lv;
-        applyFilterState();
-        if (meta) {
-          showTooltipAboveAnchor(box, `
-            <div class="tt-head" style="margin-bottom:4px;padding-bottom:4px">
-              <span class="tt-date">${esc(meta.title)}</span>
-              <span class="tt-total">${esc(meta.range)}</span>
-            </div>
-            <div style="font-size:11.5px;color:var(--text-secondary)">本月符合该档位：<strong style="color:var(--text-primary)">${meta.count} 天</strong></div>
-          `);
-        }
-      });
-      box.addEventListener('mouseleave', () => {
-        if (hoverLevel === lv) hoverLevel = null;
-        hideTooltip();
-        applyFilterState();
-      });
-    });
-
-    // Clicking empty area inside chart card unlocks legend selection
-    chartCard.addEventListener('click', evt => {
-      if (!state.lockedLegendKey) return;
-      if (evt.target.closest('.legend-item[data-legend-key]')) return;
-      state.lockedLegendKey = null;
-      applyFilterState();
-    });
-
-    if (state.lockedLegendKey) {
-      applyFilterState();
-    }
   }
 
   /* ================= 3. YEAR IN REVIEW (ANNUAL ALMANAC) ================= */
@@ -1544,6 +1519,236 @@
     `;
   }
 
+  function renderQuietStatus(status, label) {
+    const text = normalizeStatusLabel(status, label);
+    const dotColor = STATUS_COLORS[status] || STATUS_COLORS.none;
+    return `<span class="quiet-status"><span class="quiet-status-dot" style="background:${dotColor}"></span>${esc(text)}</span>`;
+  }
+
+  function renderQuietRating(ratingValue, isPersonal) {
+    if (!ratingValue || ratingValue <= 0) return '';
+    const v = Number(ratingValue).toFixed(isPersonal && Number.isInteger(ratingValue) ? 0 : 1);
+    return `<span class="quiet-rating">★ ${v}</span>`;
+  }
+
+  /**
+   * Plan C: Asymmetric 5:7 Equal-Height Bento Ladder + Minimalist Borderless Directory.
+   * - Left 5 Cols (#01): Collector card with cover-extracted ambient glow, blurred backdrop,
+   *   2-line anti-squish title, big hours & 100% full-width thin gold benchmark ruler.
+   *   (Expands to full 12-col banner when games.length === 1.)
+   * - Right 7 Cols (#02..#04): Exact 1:1 equal-height ladder (flex:1 adapts cleanly for 1..3 items),
+   *   large translucent tabular rank 02/03/04, relative-to-#01 normalized primary-blue opacity bars
+   *   (85% -> 62% -> 42%), and low-noise dot+text status.
+   * - Lower (#05+): Borderless 2-column minimalist directory (no boxes, no colored dots, no bars).
+   */
+  function buildHonorHallSectionHtml(view, opts) {
+    const games = view.games || [];
+    if (games.length === 0) return '';
+
+    const champ = games[0];
+    const podiumGames = games.slice(1, 4);
+    const restGames = games.slice(4);
+    const sharePrefix = opts.sharePrefix || '占全年';
+    const champDaysText = champ.activeDays > 0 ? `活跃 ${champ.activeDays} 天` : '历史累计';
+    const champDurParts = fmtDurationParts(champ.minutes);
+
+    const champSharePct = Math.max(3, Math.min(100, (champ.shareRatio || 0) * 100));
+
+    let upperHtml = '';
+    if (podiumGames.length === 0) {
+      // Solo game: expand cleanly to full 12-col horizontal spotlight banner
+      const champAvgText = champ.activeDays > 0
+        ? fmtDurationInline(Math.round(champ.minutes / champ.activeDays))
+        : fmtDurationInline(champ.minutes);
+      const totalActiveDays = Math.max(1, (view.kpi && view.kpi.activeDays) || 0);
+      const champDensityVal = champ.activeDays > 0
+        ? `${champ.activeDays} / ${totalActiveDays} 天`
+        : fmtPct(champ.shareRatio);
+      upperHtml = `
+        <div class="honor-solo-banner clickable-game" id="honorChampCard" data-game-id="${esc(champ.id)}" title="点击查看《${esc(champ.title)}》详情">
+          <div class="honor-champ-layout">
+            ${buildCoverInnerHtml(champ.coverUrl, champ.title, 'honor-champ-cover')}
+            <div class="honor-champ-meta">
+              <div class="honor-champ-top">
+                <div class="honor-champ-kicker-row">
+                  <span class="rank-kicker">${esc(opts.champKicker)}</span>
+                  ${renderQuietRating(champ.ratingValue, champ.ratingIsPersonal)}
+                </div>
+                <h3 class="honor-champ-title">${esc(champ.title)}</h3>
+                <div class="honor-champ-dev">${esc(champ.developer)} · ${champDaysText}</div>
+                <div class="honor-champ-submeta">
+                  ${renderQuietStatus(champ.playStatus, champ.playStatusLabel)}
+                </div>
+              </div>
+              <div class="honor-champ-foot">
+                <div class="honor-champ-nums">
+                  <span class="honor-champ-hours">${champDurParts.num}<small>${champDurParts.unit}</small></span>
+                  <span class="honor-champ-share">${esc(sharePrefix)} ${fmtPct(champ.shareRatio)}</span>
+                </div>
+                <div class="honor-gold-ruler-track">
+                  <div class="honor-gold-ruler-fill" style="width:${champSharePct.toFixed(2)}%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="month-hero-focus-grid">
+            <div class="month-hero-focus-tile">
+              <span class="month-hero-focus-lbl">${champ.activeDays > 0 ? '单作活跃日均' : '累计投入时长'}</span>
+              <span class="month-hero-focus-val">${esc(champAvgText)}</span>
+              <span class="month-hero-focus-sub">${champ.activeDays > 0 ? '活跃日投入强度' : '历史累计统计'}</span>
+            </div>
+            <div class="month-hero-focus-tile">
+              <span class="month-hero-focus-lbl">${champ.activeDays > 0 ? '陪伴活跃密度' : '全盘时长占比'}</span>
+              <span class="month-hero-focus-val">${esc(champDensityVal)}</span>
+              <span class="month-hero-focus-sub">独享全部推作时光</span>
+            </div>
+            <div class="month-hero-focus-tile span-2">
+              <span class="month-hero-focus-lbl">主创制作会社</span>
+              <span class="month-hero-focus-val">${esc(champ.developer || '未知会社')}</span>
+              <span class="month-hero-focus-sub">100% 专一沉浸</span>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      // Strict 1:1 Equal-Height Split: Prominent Full-Height 01 Cover + Decoupled 3-Line 02..04 Ladder
+      const ladderOpacities = [0.88, 0.68, 0.50];
+      const champAvgLine = champ.activeDays > 0
+        ? `<span>日均 ${fmtDurationInline(Math.round(champ.minutes / champ.activeDays))}</span>`
+        : '';
+
+      const ladderRowsHtml = podiumGames.map((g, idx) => {
+        const trueSharePct = Math.max(3, Math.min(100, (g.shareRatio || 0) * 100));
+        const fillOpacity = ladderOpacities[idx] ?? 0.50;
+        const rankStr = String(g.rank).padStart(2, '0');
+        const ratingHtml = renderQuietRating(g.ratingValue, g.ratingIsPersonal);
+        return `
+          <article class="honor-ladder-row clickable-game" data-game-id="${esc(g.id)}" title="点击查看《${esc(g.title)}》详情">
+            <span class="honor-ladder-rank">${rankStr}</span>
+            ${buildCoverInnerHtml(g.coverUrl, g.title, 'honor-ladder-cover')}
+            <div class="honor-ladder-main">
+              <div class="honor-ladder-top">
+                <span class="honor-ladder-title">${esc(g.title)}</span>
+                <span class="honor-ladder-nums">
+                  <span class="honor-ladder-hours">${fmtDurationInline(g.minutes)}</span>
+                  <span class="honor-ladder-share">${esc(sharePrefix)} ${fmtPct(g.shareRatio)}</span>
+                </span>
+              </div>
+              <div class="honor-ladder-meta">
+                <span class="honor-ladder-dev">${esc(g.developer)}</span>
+                ${renderQuietStatus(g.playStatus, g.playStatusLabel)}
+                ${ratingHtml}
+              </div>
+              <div class="honor-ladder-bar">
+                <div class="honor-ladder-fill" style="width:${trueSharePct.toFixed(2)}%;opacity:${fillOpacity}"></div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      upperHtml = `
+        <div class="honor-top-split">
+          <article class="honor-champ-card clickable-game" id="honorChampCard" data-game-id="${esc(champ.id)}" title="点击查看《${esc(champ.title)}》详情">
+            <div class="honor-champ-layout">
+              ${buildCoverInnerHtml(champ.coverUrl, champ.title, 'honor-champ-cover')}
+              <div class="honor-champ-meta">
+                <div class="honor-champ-top">
+                  <div class="honor-champ-kicker-row">
+                    <span class="rank-kicker">${esc(opts.champKicker)}</span>
+                    ${renderQuietRating(champ.ratingValue, champ.ratingIsPersonal)}
+                  </div>
+                  <h3 class="honor-champ-title">${esc(champ.title)}</h3>
+                  <div class="honor-champ-dev">${esc(champ.developer)} · ${champDaysText}</div>
+                  <div class="honor-champ-submeta">
+                    ${renderQuietStatus(champ.playStatus, champ.playStatusLabel)}
+                    ${champAvgLine}
+                  </div>
+                </div>
+                <div class="honor-champ-foot">
+                  <div class="honor-champ-nums">
+                    <span class="honor-champ-hours">${champDurParts.num}<small>${champDurParts.unit}</small></span>
+                    <span class="honor-champ-share">${esc(sharePrefix)} ${fmtPct(champ.shareRatio)}</span>
+                  </div>
+                  <div class="honor-gold-ruler-track">
+                    <div class="honor-gold-ruler-fill" style="width:${champSharePct.toFixed(2)}%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <div class="honor-ladder-col">
+            ${ladderRowsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // Lower Zone: #05+ Minimalist Borderless 2-Column Directory
+    let dirHtml = '';
+    if (restGames.length > 0) {
+      const limitCount = 8;
+      const shouldCollapse = !state.expandedRanking && restGames.length > limitCount;
+      const visibleRest = shouldCollapse ? restGames.slice(0, limitCount) : restGames;
+
+      const dirRowsHtml = visibleRest.map(g => {
+        const rankStr = String(g.rank).padStart(2, '0');
+        const daysMeta = g.activeDays > 0 ? `活跃 ${g.activeDays} 天` : '历史累计';
+        return `
+          <div class="honor-dir-row clickable-game" data-game-id="${esc(g.id)}" title="点击查看《${esc(g.title)}》详情">
+            <span class="honor-dir-rank">${rankStr}</span>
+            ${buildCoverInnerHtml(g.coverUrl, g.title, 'honor-dir-cover')}
+            <div class="honor-dir-info">
+              <span class="honor-dir-title">${esc(g.title)}</span>
+              <div class="honor-dir-sub">
+                <span class="honor-dir-dev">${esc(g.developer)} · ${daysMeta}</span>
+                ${renderQuietStatus(g.playStatus, g.playStatusLabel, !opts.isOverview && g.completedInPeriod)}
+                ${renderQuietRating(g.ratingValue, g.ratingIsPersonal)}
+              </div>
+            </div>
+            <div class="honor-dir-right">
+              <span class="honor-dir-hours">${fmtDurationInline(g.minutes)}</span>
+              <span class="honor-dir-share">占 ${fmtPct(g.shareRatio)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      let toggleBtn = '';
+      if (restGames.length > limitCount) {
+        const label = state.expandedRanking
+          ? '收起完整目录'
+          : `展开其余 ${restGames.length - limitCount} 部作品（共 ${games.length} 部）`;
+        toggleBtn = `<button type="button" class="expand-toggle-btn" id="btnToggleExpand">${esc(label)}</button>`;
+      }
+
+      dirHtml = `
+        <div class="honor-directory-wrap">
+          <div class="honor-dir-grid ${visibleRest.length === 1 ? 'is-single-col' : ''}">
+            ${dirRowsHtml}
+          </div>
+          ${toggleBtn}
+        </div>
+      `;
+    }
+
+    return `
+      <section class="bento-card col-12" id="honorHallCard" style="display:flex;flex-direction:column;gap:16px">
+        <div class="card-header" style="margin-bottom:0">
+          <div class="card-title-wrap">
+            <h2 class="card-title">${esc(opts.title)}</h2>
+            <span class="card-subtitle">${esc(opts.subtitle)}</span>
+          </div>
+          <span class="kpi-subtle-tag">${esc(opts.countBadge)}</span>
+        </div>
+
+        ${upperHtml}
+        ${dirHtml}
+      </section>
+    `;
+  }
+
   function renderYearView(view) {
     const hero = view.heroGame;
     const backdropUrl = hero ? (hero.headerUrl || hero.coverUrl) : null;
@@ -1551,14 +1756,14 @@
     const topStudio = view.studios && view.studios.length > 0 ? view.studios[0] : null;
     const topTags = (view.tags || []).slice(0, 3).map(t => t.name).join(' · ');
     const mastheadNarrative = hero
-      ? `这一年在 ${view.games.length} 部视觉小说间完成了 ${view.kpi.completedInPeriodCount || 0} 部终章谢幕，每个活跃日平均投入 ${fmtDurationInline(view.kpi.activeDailyAvgMinutes)}；《${hero.title}》以 ${fmtDurationInline(hero.minutes)} 成为年度记忆锚点。`
+      ? `这一年在 ${view.games.length} 部视觉小说中留下了 ${view.kpi.completedInPeriodCount || 0} 部「玩过」记录，每个活跃日平均投入 ${fmtDurationInline(view.kpi.activeDailyAvgMinutes)}；《${hero.title}》以 ${fmtDurationInline(hero.minutes)} 成为年度记忆锚点。`
       : view.headlineInsight;
 
-    // 12-Month Bars (Baseline-aligned free-standing bars + horizontal dashed guides)
-    const maxMonthMins = Math.max(60, ...(view.months || []).map(m => m.minutes));
-    const midMonthMins = Math.round(maxMonthMins / 2);
+    // 12-Month Bars (Baseline-aligned free-standing bars + crisp integer horizontal dashed guides)
+    const rawMaxMonthMins = Math.max(60, ...(view.months || []).map(m => m.minutes));
+    const monthAxis = computeNiceAxisScale(rawMaxMonthMins);
     const months12Html = (view.months || []).map((m, idx) => {
-      const hPct = m.minutes > 0 ? Math.max(7, Math.round((m.minutes / maxMonthMins) * 100)) : 0;
+      const hPct = m.minutes > 0 ? Math.max(7, Math.round((m.minutes / monthAxis.maxMins) * 100)) : 0;
       const valText = m.minutes > 0 ? fmtCompactAxis(m.minutes) : '';
       const barBody = m.minutes > 0
         ? `<div class="m12-riser" style="height:${hPct}%"><span class="m12-val">${esc(valText)}</span><div class="m12-fill"></div></div>`
@@ -1574,104 +1779,62 @@
 
     // Milestones 2x2
     const ms = view.milestones || {};
+    const compactPeakDayDate = formatCompactPeakDayDate(ms.peakDayDate, false);
 
-    // Poster Wall (Top 1..4) + Remaining Rows (#5..N)
-    const topPosters = view.games.slice(0, 4);
-    const posterColsStyle = topPosters.length < 4
-      ? `style="grid-template-columns: repeat(${Math.max(2, topPosters.length)}, minmax(0, 1fr))"`
-      : '';
-
-    const postersHtml = topPosters.map((g, idx) => {
-      const isChamp = idx === 0;
-      const rankLabel = isChamp ? '#01 年度桂冠' : `#0${g.rank}`;
-      const truePct = Math.max(0, Math.min(100, (g.shareRatio || 0) * 100));
-      const barWidthStr = truePct > 0 ? `max(4px, ${truePct.toFixed(2)}%)` : '0%';
-      const barColor = isChamp ? 'var(--accent-gold)' : ENTITY_PALETTE_VARS[idx % ENTITY_PALETTE_VARS.length];
-      return `
-        <article class="poster-card clickable-game ${isChamp ? 'is-champion' : ''}" data-game-id="${esc(g.id)}" title="点击查看《${esc(g.title)}》详情">
-          <div style="position:relative">
-            ${buildCoverInnerHtml(g.coverUrl, g.title, 'poster-cover-wrap')}
-            <span class="poster-rank-badge">${rankLabel}</span>
-          </div>
-          <div class="poster-body">
-            <div>
-              <h3 class="poster-title">${esc(g.title)}</h3>
-              <div class="poster-studio">${esc(g.developer)} · 活跃 ${g.activeDays} 天</div>
-              <div class="badge-row" style="margin-top:7px">
-                ${renderStatusBadge(g.playStatus, g.playStatusLabel, g.completedInPeriod)}
-                ${renderRatingBadge(g.ratingValue, g.ratingIsPersonal)}
-              </div>
-            </div>
-            <div class="poster-metrics">
-              <div class="poster-time-line">
-                <span class="poster-hours">${fmtDurationInline(g.minutes)}</span>
-                <span class="poster-share">占全年 ${fmtPct(g.shareRatio)}</span>
-              </div>
-              <div class="progress-track" style="height:5px">
-                <div class="progress-fill" style="width:${barWidthStr};background:${barColor}"></div>
-              </div>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('');
-
-    const restYearGames = view.games.slice(4);
-
-    // Studios Top List (Honest 0..100% share + distinct harmonious palette per studio)
+    // Studios Top List (Monochrome Primary-Blue stepped opacity, zero rainbow noise)
     const studiosHtml = (view.studios && view.studios.length > 0)
       ? `<div class="studio-list">` + view.studios.slice(0, 6).map((s, idx) => {
-          const stColor = ENTITY_PALETTE_VARS[idx % ENTITY_PALETTE_VARS.length];
+          const op = MONO_BLUE_STEPS[idx] ?? 0.28;
           return `
           <div class="studio-row">
             <div class="studio-row-top">
-              <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px">
-                <span class="legend-swatch" style="background:${stColor};border-radius:99px;width:7px;height:7px"></span>
+              <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center">
                 <span class="studio-name">${idx + 1}. ${esc(s.name)}</span>
                 <span class="studio-rep">《${esc(s.representativeGame)}》${s.gamesCount > 1 ? `等 ${s.gamesCount} 部` : ''}</span>
               </div>
               <span class="studio-meta">${fmtDurationInline(s.minutes)} · 占 ${fmtPct(s.shareRatio)}</span>
             </div>
             <div class="progress-track" style="height:5px">
-              <div class="progress-fill" style="width:max(4px, ${((s.shareRatio || 0) * 100).toFixed(2)}%);background:${stColor}"></div>
+              <div class="progress-fill" style="width:max(4px, ${((s.shareRatio || 0) * 100).toFixed(2)}%);background:var(--accent-primary);opacity:${op}"></div>
             </div>
           </div>
         `;
         }).join('') + `</div>`
       : `<div style="color:var(--text-muted);font-size:12.5px">本年度暂无制作会社统计数据</div>`;
 
-    // Thematic Tags Portrait (Honest 0..100% coverage + distinct harmonious palette per top tag)
+    // Thematic Tags Portrait (Tier 1: Top 4 Monochrome Blue Bars; Tier 2: #5..#14 Non-Duplicate Capsules)
     const topBarTags = (view.tags || []).slice(0, 4);
-    const capsuleTags = (view.tags || []).slice(0, 14);
-    const tagsHtml = (capsuleTags.length > 0)
+    const restCapsuleTags = (view.tags || []).slice(4, 14);
+    const tagsHtml = (topBarTags.length > 0)
       ? `
         <div class="studio-list">
           ${topBarTags.map((t, idx) => {
-            const tgColor = ENTITY_PALETTE_VARS[(idx + 2) % ENTITY_PALETTE_VARS.length];
+            const op = MONO_BLUE_STEPS[idx] ?? 0.42;
             return `
             <div class="studio-row">
               <div class="studio-row-top">
-                <span class="studio-name" style="display:inline-flex;align-items:center;gap:6px">
-                  <span class="legend-swatch" style="background:${tgColor};border-radius:99px;width:7px;height:7px"></span>
+                <span class="studio-name">
                   <span># ${esc(t.name)} <small style="font-weight:500;color:var(--text-muted)">(${t.gamesCount} 部)</small></span>
                 </span>
                 <span class="studio-meta">${fmtDurationInline(t.minutes)} · 覆盖 ${fmtPct(t.weightRatio)}</span>
               </div>
               <div class="progress-track" style="height:5px">
-                <div class="progress-fill" style="width:max(4px, ${((t.weightRatio || 0) * 100).toFixed(2)}%);background:${tgColor}"></div>
+                <div class="progress-fill" style="width:max(4px, ${((t.weightRatio || 0) * 100).toFixed(2)}%);background:var(--accent-primary);opacity:${op}"></div>
               </div>
             </div>
           `;
           }).join('')}
         </div>
-        <div class="tag-cloud">
-          ${capsuleTags.map((t, idx) => `
-            <span class="tag-capsule ${idx < 3 ? 'is-top' : ''}" title="#${esc(t.name)}">
-              <span class="tag-capsule-label">#${esc(t.name)}</span>
-              <span class="tag-capsule-hrs">${fmtCompactAxis(t.minutes)}</span>
-            </span>
-          `).join('')}
-        </div>
+        ${restCapsuleTags.length > 0 ? `
+          <div class="tag-cloud">
+            ${restCapsuleTags.map(t => `
+              <span class="tag-capsule" title="#${esc(t.name)}">
+                <span class="tag-capsule-label">#${esc(t.name)}</span>
+                <span class="tag-capsule-hrs">${fmtCompactAxis(t.minutes)}</span>
+              </span>
+            `).join('')}
+          </div>
+        ` : ''}
       `
       : `<div style="color:var(--text-muted);font-size:12.5px">本年度作品暂未包含题材标签</div>`;
 
@@ -1734,10 +1897,10 @@
         </div>
         <div class="month-12-plot">
           <div class="plot-guide-line" style="bottom:calc(100% - 32px)">
-            <span class="plot-guide-label">${fmtCompactAxis(maxMonthMins)}</span>
+            <span class="plot-guide-label">${monthAxis.maxLabel}</span>
           </div>
           <div class="plot-guide-line" style="bottom:calc((100% - 32px) / 2 + 13px)">
-            <span class="plot-guide-label">${fmtCompactAxis(midMonthMins)}</span>
+            <span class="plot-guide-label">${monthAxis.midLabel}</span>
           </div>
           ${months12Html}
         </div>
@@ -1754,7 +1917,7 @@
           <div class="milestone-tile">
             <span class="milestone-kicker">单日最高肝度</span>
             <div class="milestone-big">${fmtDurationInline(ms.peakDayMinutes)}</div>
-            <div class="milestone-sub" title="${esc(ms.peakDayDate)} · 《${esc(ms.peakDayTopGame)}》">${esc(ms.peakDayDate)} · 《${esc(ms.peakDayTopGame)}》</div>
+            <div class="milestone-sub" title="${esc(compactPeakDayDate)} · 《${esc(ms.peakDayTopGame)}》">${esc(compactPeakDayDate)} · 《${esc(ms.peakDayTopGame)}》</div>
           </div>
           <div class="milestone-tile">
             <span class="milestone-kicker">最活跃月份</span>
@@ -1764,32 +1927,25 @@
           <div class="milestone-tile">
             <span class="milestone-kicker">最长连续打卡</span>
             <div class="milestone-big">${ms.longestStreakDays || 0} 天</div>
-            <div class="milestone-sub">${esc(ms.longestStreakRange || '—')}</div>
+            <div class="milestone-sub">${esc(normalizeStreakRangeText(ms.longestStreakRange, false) || '—')}</div>
           </div>
           <div class="milestone-tile">
-            <span class="milestone-kicker">全年通关成就</span>
-            <div class="milestone-big">${ms.completedCount || 0} 部完结</div>
-            <div class="milestone-sub">共涉猎 ${ms.playedCount || 0} 部 · 新入库 ${ms.newAddedCount || 0} 部</div>
+            <span class="milestone-kicker">全年玩过记录</span>
+            <div class="milestone-big">${ms.completedCount || 0} 部玩过</div>
+            <div class="milestone-sub">共游玩 ${ms.playedCount || 0} 部 · 新入库 ${ms.newAddedCount || 0} 部</div>
           </div>
         </div>
       </section>
 
-      <!-- 4. Annual Poster Gallery & Full Top Ranking (12 Cols) -->
-      <section class="bento-card col-12" style="display:flex;flex-direction:column;gap:16px">
-        <div class="card-header" style="margin-bottom:0">
-          <div class="card-title-wrap">
-            <h2 class="card-title">年度作品海报墙 & Top 排行</h2>
-            <span class="card-subtitle">属于你 ${esc(view.anchor)} 年的个人荣誉殿堂，点击任意作品可跳转详情</span>
-          </div>
-          <span class="kpi-subtle-tag">年度共 ${view.games.length} 部</span>
-        </div>
-        <div class="poster-wall" ${posterColsStyle}>${postersHtml}</div>
-        ${restYearGames.length > 0 ? `
-          <div style="border-top:1px solid var(--border-hairline);padding-top:14px">
-            ${buildGameRowsHtml(restYearGames, 8, { twoCol: restYearGames.length >= 2, useEntityPalette: true })}
-          </div>
-        ` : ''}
-      </section>
+      <!-- 4. Annual Balanced 3-Tier Honor Hall & Full Top Ranking (12 Cols) -->
+      ${buildHonorHallSectionHtml(view, {
+        isOverview: false,
+        title: '年度作品殿堂 & Top 排行',
+        subtitle: `属于你 ${view.anchor} 年的个人荣誉殿堂，点击任意作品可跳转详情`,
+        countBadge: `年度共 ${view.games.length} 部`,
+        champKicker: '01 年度桂冠',
+        sharePrefix: '占全年'
+      })}
 
       <!-- 5. Annual Preference Portrait: Studios (6 Cols) + Thematic Tags (6 Cols) -->
       <section class="bento-card col-6">
@@ -1815,6 +1971,7 @@
 
     if (hero) {
       applyAmbientGlow(document.getElementById('yearMastheadCard'), hero.coverUrl || hero.headerUrl);
+      applyAmbientGlow(document.getElementById('honorChampCard'), hero.coverUrl || hero.headerUrl);
     }
 
     bindTooltipTargets(els.bentoStage, idx => buildDayTooltipHtml(view.days[idx]));
@@ -1831,8 +1988,8 @@
             <span class="tt-total">${m.minutes > 0 ? fmtDurationInline(m.minutes) : '未游玩'}</span>
           </div>
           <div style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--text-secondary)">
-            <div>活跃天数：<strong style="color:var(--text-primary)">${m.activeDays} 天</strong> · 涉猎 <strong style="color:var(--text-primary)">${m.gamesCount} 部</strong></div>
-            ${m.topGameTitle ? `<div>当月主打：<strong style="color:var(--text-primary)">《${esc(m.topGameTitle)}》</strong></div>` : ''}
+            <div>活跃天数：<strong style="color:var(--text-primary)">${m.activeDays} 天</strong> · 游玩 <strong style="color:var(--text-primary)">${m.gamesCount} 部</strong></div>
+            ${m.topGameTitle ? `<div>当月最多：<strong style="color:var(--text-primary)">《${esc(m.topGameTitle)}》</strong></div>` : ''}
           </div>
           ${m.minutes > 0 ? `<div class="tt-hint">点击跳转 ${esc(view.anchor)} 年 ${m.month} 月月报</div>` : ''}
         `;
@@ -1844,6 +2001,357 @@
         el.addEventListener('click', () => {
           const targetAnchor = `${view.anchor}-${String(m.month).padStart(2, '0')}`;
           requestPeriod('month', targetAnchor);
+        });
+      }
+    });
+  }
+
+  /* ================= 4. LIFETIME OVERVIEW (ALL-TIME ARCHIVE) ================= */
+  function renderOverviewView(view) {
+    const hero = view.heroGame;
+    const ov = view.overview || {};
+    const ms = ov.milestones || {};
+    const backdropUrl = hero ? (hero.headerUrl || hero.coverUrl) : null;
+    const topStudio = view.studios && view.studios.length > 0 ? view.studios[0] : null;
+    const topTags = (view.tags || []).slice(0, 3).map(t => t.name).join(' · ');
+    const isYearlyTimeline = ov.timelineGranularity === 'year';
+
+    const mastheadNarrative = hero
+      ? `累计收录 ${ov.totalLibraryGames || view.games.length} 部视觉小说、累计游玩 ${view.games.length} 部、标记玩过 ${ov.completedGamesCount || 0} 部；《${hero.title}》以 ${fmtDurationInline(hero.minutes)}（占总时长 ${fmtPct(hero.shareRatio)}）成为你的生涯记忆坐标。`
+      : view.headlineInsight;
+
+    // Timeline bars (Yearly if >= 2 years, else 12-Month)
+    const timeline = ov.timeline || [];
+    const rawMaxTlMins = Math.max(60, ...timeline.map(t => t.minutes || 0));
+    const tlAxis = computeNiceAxisScale(rawMaxTlMins);
+    const isFewYearCols = isYearlyTimeline && timeline.length <= 4;
+    const todayYear = (state.activityIndex && state.activityIndex.todayParts && state.activityIndex.todayParts.y) || new Date().getFullYear();
+    const timelineComment = buildOverviewTimelineComment(timeline, isYearlyTimeline, todayYear);
+    const compactOvPeakDate = formatCompactPeakDayDate(ms.peakDayDate, true);
+    const timelineBarsHtml = timeline.map((t, idx) => {
+      const hPct = t.minutes > 0 ? Math.max(7, Math.round((t.minutes / tlAxis.maxMins) * 100)) : 0;
+      const valText = t.minutes > 0 ? fmtCompactAxis(t.minutes) : '';
+      const barBody = t.minutes > 0
+        ? `<div class="m12-riser" style="height:${hPct}%"><span class="m12-val">${esc(valText)}</span><div class="m12-fill"></div></div>`
+        : `<div class="m12-zero"></div>`;
+      const isDrillable = t.minutes > 0 && t.drillMode && t.drillAnchor;
+      return `
+        <div class="m12-col ${t.isPeak ? 'is-peak' : ''} ${isDrillable ? 'is-drillable' : ''}" data-tl-idx="${idx}">
+          ${barBody}
+          <span class="m12-lbl">${esc(t.label)}</span>
+        </div>
+      `;
+    }).join('');
+
+    // Weekday Habits (All-time Mon..Sun)
+    const maxWdMins = Math.max(1, ...(view.weekdays || []).map(w => w.minutes));
+    const weekdaysMiniHtml = (view.weekdays || []).map(w => {
+      const hPct = w.minutes > 0 ? Math.max(10, Math.round((w.minutes / maxWdMins) * 100)) : 0;
+      const barInner = w.minutes > 0
+        ? `<div class="mini-bar-riser" style="height:${hPct}%"><span class="mini-bar-val">${esc(fmtCompactAxis(w.minutes))}</span><div class="mini-bar-fill"></div></div>`
+        : `<div class="mini-bar-zero"></div>`;
+      return `
+        <div class="mini-bar-item ${w.isPeak ? 'is-peak' : ''}" data-mini-tt="${esc(`${w.label}历史累计 · ${fmtDurationInline(w.minutes)} (${w.sublabel})`)}">
+          ${barInner}
+          <span class="mini-bar-lbl">${esc(w.label)}</span>
+        </div>
+      `;
+    }).join('');
+
+    // Full-Library Appreciation & Status Distribution
+    const app = view.appreciation || {};
+    const statusBarHtml = (app.statusDistribution || []).map(s => {
+      const stLabel = normalizeStatusLabel(s.status, s.label);
+      return `<div style="width:${Math.max(4, Math.round(s.shareRatio * 100))}%;background:${STATUS_COLORS[s.status] || STATUS_COLORS.none}" title="${esc(stLabel)}: ${s.count} 部"></div>`;
+    }).join('');
+
+    const statusLegendHtml = (app.statusDistribution || []).map(s => {
+      const stLabel = normalizeStatusLabel(s.status, s.label);
+      return `
+      <span class="legend-item">
+        <span class="legend-swatch" style="background:${STATUS_COLORS[s.status] || STATUS_COLORS.none}"></span>
+        <span>${esc(stLabel)} <strong class="tabular">${s.count}</strong></span>
+      </span>
+    `;
+    }).join('');
+
+    const avgRatingText = app.averageRating
+      ? `★ ${Number(app.averageRating).toFixed(1)}`
+      : '暂无评分';
+    const avgRatingLabel = app.averageRating
+      ? (app.ratingIsPersonal ? `全库个人均分 (${app.ratedCount} 部)` : `全库综合均分 (${app.ratedCount} 部)`)
+      : '全库作品均分';
+
+    const recentAddedHtml = (app.newAddedGames && app.newAddedGames.length > 0)
+      ? `<div class="new-added-strip">` + app.newAddedGames.slice(0, 4).map(ng => `
+          <div class="added-chip clickable-game" data-game-id="${esc(ng.id)}" title="${esc(ng.title)} (${esc(ng.dateText)})">
+            ${ng.coverUrl ? `<img src="${esc(ng.coverUrl)}" alt="" crossorigin="anonymous" />` : ''}
+            <span class="added-chip-title">${esc(ng.title)}</span>
+          </div>
+        `).join('') + `</div>`
+      : `<div style="font-size:12px;color:var(--text-muted)">暂无入库日期记录</div>`;
+
+    // Studios Top List (Monochrome Primary-Blue stepped opacity)
+    const studiosHtml = (view.studios && view.studios.length > 0)
+      ? `<div class="studio-list">` + view.studios.slice(0, 6).map((s, idx) => {
+          const op = MONO_BLUE_STEPS[idx] ?? 0.28;
+          return `
+          <div class="studio-row">
+            <div class="studio-row-top">
+              <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center">
+                <span class="studio-name">${idx + 1}. ${esc(s.name)}</span>
+                <span class="studio-rep">《${esc(s.representativeGame)}》${s.gamesCount > 1 ? `等 ${s.gamesCount} 部` : ''}</span>
+              </div>
+              <span class="studio-meta">${fmtDurationInline(s.minutes)} · 占 ${fmtPct(s.shareRatio)}</span>
+            </div>
+            <div class="progress-track" style="height:5px">
+              <div class="progress-fill" style="width:max(4px, ${((s.shareRatio || 0) * 100).toFixed(2)}%);background:var(--accent-primary);opacity:${op}"></div>
+            </div>
+          </div>
+        `;
+        }).join('') + `</div>`
+      : `<div style="color:var(--text-muted);font-size:12.5px">暂无制作会社统计数据</div>`;
+
+    // Tags Portrait (Tier 1: Top 4 Monochrome Blue Bars; Tier 2: #5..#14 Non-Duplicate Capsules)
+    const topBarTags = (view.tags || []).slice(0, 4);
+    const restCapsuleTags = (view.tags || []).slice(4, 14);
+    const tagsHtml = (topBarTags.length > 0)
+      ? `
+        <div class="studio-list">
+          ${topBarTags.map((t, idx) => {
+            const op = MONO_BLUE_STEPS[idx] ?? 0.42;
+            return `
+            <div class="studio-row">
+              <div class="studio-row-top">
+                <span class="studio-name">
+                  <span># ${esc(t.name)} <small style="font-weight:500;color:var(--text-muted)">(${t.gamesCount} 部)</small></span>
+                </span>
+                <span class="studio-meta">${fmtDurationInline(t.minutes)} · 覆盖 ${fmtPct(t.weightRatio)}</span>
+              </div>
+              <div class="progress-track" style="height:5px">
+                <div class="progress-fill" style="width:max(4px, ${((t.weightRatio || 0) * 100).toFixed(2)}%);background:var(--accent-primary);opacity:${op}"></div>
+              </div>
+            </div>
+          `;
+          }).join('')}
+        </div>
+        ${restCapsuleTags.length > 0 ? `
+          <div class="tag-cloud">
+            ${restCapsuleTags.map(t => `
+              <span class="tag-capsule" title="#${esc(t.name)}">
+                <span class="tag-capsule-label">#${esc(t.name)}</span>
+                <span class="tag-capsule-hrs">${fmtCompactAxis(t.minutes)}</span>
+              </span>
+            `).join('')}
+          </div>
+        ` : ''}
+      `
+      : `<div style="color:var(--text-muted);font-size:12.5px">作品库暂未包含题材标签</div>`;
+
+    const tlTitle = isYearlyTimeline ? '历年游玩时长演进' : '生涯月度游玩走势';
+    const tlSubtitle = isYearlyTimeline
+      ? '按自然年汇总每日日志时长，点击有记录年份柱体可直达该年年报'
+      : '当前记录位于单一自然年内，点击有记录月份柱体可直达该月月报';
+    const legacyNoteBadge = (ov.legacyUnloggedMinutes || 0) > 0
+      ? `不含 ${fmtCompactAxis(ov.legacyUnloggedMinutes)} 旧存档`
+      : `峰值：${ms.peakPeriodLabel || '—'}`;
+
+    els.bentoStage.innerHTML = `
+      <!-- 1. Lifetime Editorial Masthead -->
+      <section class="bento-card col-12 year-masthead has-ambient-glow" id="overviewMastheadCard">
+        ${backdropUrl ? `<div class="year-masthead-backdrop" style="background-image:url('${esc(safeCssUrl(backdropUrl))}')"></div>` : ''}
+        <div>
+          <div class="year-watermark-row">
+            <span class="year-big-num">${esc(ov.spanWatermark || 'ALL TIME')}</span>
+            <span class="year-edition-tag">POTATOVN LIFETIME ARCHIVE</span>
+          </div>
+          <p class="year-narrative">${esc(mastheadNarrative)}</p>
+          <p class="year-sub-narrative">${esc(view.rhythmComment)}</p>
+        </div>
+        <div class="year-signature-grid">
+          <div class="year-sig-tile">
+            <div class="year-sig-lbl">活跃年份跨度</div>
+            <div class="year-sig-val">${ov.activeYearsCount || 0} 个年份</div>
+          </div>
+          <div class="year-sig-tile">
+            <div class="year-sig-lbl">生涯最常相伴会社</div>
+            <div class="year-sig-val">${esc(topStudio ? topStudio.name : '—')}</div>
+          </div>
+          <div class="year-sig-tile span-2">
+            <div class="year-sig-lbl">生涯核心题材印记</div>
+            <div class="year-sig-val">${esc(topTags || '视觉小说 · 故事叙事')}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Left 7 Cols: Career Timeline | Right 5 Cols: 2x2 Career Milestones -->
+      <section class="bento-card col-7" style="display:flex;flex-direction:column;gap:12px">
+        <div class="card-header" style="margin-bottom:0">
+          <div class="card-title-wrap">
+            <h2 class="card-title">${tlTitle}</h2>
+            <span class="card-subtitle">${tlSubtitle}</span>
+          </div>
+          <span class="kpi-subtle-tag">${esc(legacyNoteBadge)}</span>
+        </div>
+        <div class="overview-timeline-plot ${isYearlyTimeline ? 'is-yearly' : ''} ${isFewYearCols ? 'is-few-cols' : ''}" style="--tl-cols:${Math.max(1, timeline.length)}">
+          <div class="plot-guide-line" style="bottom:calc(100% - 32px)">
+            <span class="plot-guide-label">${tlAxis.maxLabel}</span>
+          </div>
+          <div class="plot-guide-line" style="bottom:calc((100% - 32px) / 2 + 13px)">
+            <span class="plot-guide-label">${tlAxis.midLabel}</span>
+          </div>
+          ${timelineBarsHtml}
+        </div>
+        <div class="rhythm-strip">
+          <span class="rhythm-dot"></span>
+          <span>${esc(timelineComment)}</span>
+        </div>
+      </section>
+
+      <section class="bento-card col-5" style="display:flex;flex-direction:column">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <h2 class="card-title">生涯高光里程碑</h2>
+            <span class="card-subtitle">镌刻在全库记录里的四个关键节点</span>
+          </div>
+        </div>
+        <div class="milestones-grid">
+          <div class="milestone-tile">
+            <span class="milestone-kicker">启程初遇之日</span>
+            <div class="milestone-big">${esc(ms.firstDateText || '暂无记录')}</div>
+            <div class="milestone-sub" title="《${esc(ms.firstGameTitle || '—')}》">${ms.firstGameTitle && ms.firstGameTitle !== '—' ? `《${esc(ms.firstGameTitle)}》` : '—'}</div>
+          </div>
+          <div class="milestone-tile">
+            <span class="milestone-kicker">单日最高肝度</span>
+            <div class="milestone-big">${fmtDurationInline(ms.peakDayMinutes)}</div>
+            <div class="milestone-sub" title="${esc(compactOvPeakDate)} · 《${esc(ms.peakDayTopGame)}》">${esc(compactOvPeakDate)} · 《${esc(ms.peakDayTopGame)}》</div>
+          </div>
+          <div class="milestone-tile">
+            <span class="milestone-kicker">${esc(ms.peakPeriodKicker || '最活跃年份')}</span>
+            <div class="milestone-big">${esc(ms.peakPeriodLabel || '暂无')}</div>
+            <div class="milestone-sub">${esc(ms.peakPeriodSub || '—')}</div>
+          </div>
+          <div class="milestone-tile">
+            <span class="milestone-kicker">最长连续打卡</span>
+            <div class="milestone-big">${ms.longestStreakDays || 0} 天</div>
+            <div class="milestone-sub">${esc(ms.longestStreakRange || '—')}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Career Balanced 3-Tier Honor Hall & Full Top Ranking (12 Cols) -->
+      ${buildHonorHallSectionHtml(view, {
+        isOverview: true,
+        title: '生涯作品殿堂 & Top 排行',
+        subtitle: '按全库累计时长（取日志与总时长较大值）排序，点击任意作品可跳转详情',
+        countBadge: `累计共 ${view.games.length} 部`,
+        champKicker: '01 生涯之最',
+        sharePrefix: '占总时长'
+      })}
+
+      <!-- 4. Left 7 Cols: All-Time Weekday Habits | Right 5 Cols: Full-Library Appreciation & Status -->
+      <section class="bento-card col-7" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <h2 class="card-title">全历史星期游玩习惯</h2>
+            <span class="card-subtitle">统计所有游玩日志在周一至周日的累计投入分布</span>
+          </div>
+        </div>
+        <div class="overview-weekday-bars">
+          <div class="mini-bars-row">${weekdaysMiniHtml}</div>
+          <div class="rhythm-strip">
+            <span class="rhythm-dot"></span>
+            <span>${esc(view.rhythmComment)}</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="bento-card col-5" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+        <div>
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2 class="card-title">全库鉴赏与收藏分布</h2>
+              <span class="card-subtitle">覆盖 PotatoVN 游戏库全部 ${ov.totalLibraryGames || 0} 部作品</span>
+            </div>
+          </div>
+          <div class="status-seg-bar">${statusBarHtml}</div>
+          <div class="status-legend-row">${statusLegendHtml}</div>
+          <div class="appreciation-metrics" style="margin-bottom:0">
+            <div class="mini-stat-box">
+              <div class="lbl">${esc(avgRatingLabel)}</div>
+              <div class="val" style="color:var(--accent-gold)">${esc(avgRatingText)}</div>
+            </div>
+            <div class="mini-stat-box">
+              <div class="lbl">全库玩过 / 已玩</div>
+              <div class="val">${ov.completedGamesCount || 0} <small style="font-size:12px;font-weight:500;color:var(--text-muted)">/ ${view.games.length} 部</small></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="mini-section-label" style="margin-bottom:6px">
+            <span>最近入库作品</span>
+            <span class="tabular">全库 ${ov.totalLibraryGames || 0} 部</span>
+          </div>
+          ${recentAddedHtml}
+        </div>
+      </section>
+
+      <!-- 5. Lifetime Preference Portrait: Studios (6 Cols) + Thematic Tags (6 Cols) -->
+      <section class="bento-card col-6">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <h2 class="card-title">生涯偏爱制作会社 Top 榜</h2>
+            <span class="card-subtitle">按全历史累计游玩时长汇总</span>
+          </div>
+        </div>
+        ${studiosHtml}
+      </section>
+
+      <section class="bento-card col-6">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <h2 class="card-title">生涯高频题材 Tag 画像</h2>
+            <span class="card-subtitle">已自动剔除平台通用标签，按全历史时长加权</span>
+          </div>
+        </div>
+        ${tagsHtml}
+      </section>
+    `;
+
+    if (hero) {
+      applyAmbientGlow(document.getElementById('overviewMastheadCard'), hero.coverUrl || hero.headerUrl);
+      applyAmbientGlow(document.getElementById('honorChampCard'), hero.coverUrl || hero.headerUrl);
+    }
+
+    bindSimpleMiniTooltips(els.bentoStage);
+
+    // Bind timeline bar tooltips & drill-down to Year or Month view
+    els.bentoStage.querySelectorAll('[data-tl-idx]').forEach(el => {
+      const idx = Number(el.getAttribute('data-tl-idx'));
+      const t = timeline[idx];
+      el.addEventListener('mouseenter', evt => {
+        if (!t) return;
+        const drillHint = t.minutes > 0 && t.drillMode
+          ? (t.drillMode === 'year' ? `点击直达 ${t.drillAnchor} 年度年鉴` : `点击直达 ${t.drillAnchor.replace('-', ' 年 ')} 月月报`)
+          : '';
+        const html = `
+          <div class="tt-head">
+            <span class="tt-date">${esc(t.label)}</span>
+            <span class="tt-total">${t.minutes > 0 ? fmtDurationInline(t.minutes) : '未记录'}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--text-secondary)">
+            <div>活跃天数：<strong style="color:var(--text-primary)">${t.activeDays} 天</strong> · 游玩 <strong style="color:var(--text-primary)">${t.gamesCount} 部</strong></div>
+            ${t.topGameTitle ? `<div>代表作品：<strong style="color:var(--text-primary)">《${esc(t.topGameTitle)}》</strong></div>` : ''}
+          </div>
+          ${drillHint ? `<div class="tt-hint">${esc(drillHint)}</div>` : ''}
+        `;
+        showTooltip(evt, html);
+      });
+      el.addEventListener('mousemove', positionTooltip);
+      el.addEventListener('mouseleave', hideTooltip);
+      if (t && t.minutes > 0 && t.drillMode && t.drillAnchor) {
+        el.addEventListener('click', () => {
+          requestPeriod(t.drillMode, t.drillAnchor);
         });
       }
     });
@@ -2164,6 +2672,7 @@
 
     if (view.mode === 'week') renderWeekView(view);
     else if (view.mode === 'year') renderYearView(view);
+    else if (view.mode === 'overview') renderOverviewView(view);
     else renderMonthView(view);
 
     bindCoverFallbacks(els.bentoStage);
@@ -2191,7 +2700,6 @@
   function requestPeriod(mode, anchor) {
     closePeriodPicker();
     state.expandedRanking = false;
-    state.lockedLegendKey = null;
     const targetAnchor = anchor || state.anchors[mode] || getDefaultAnchor(mode);
 
     if (postHostMessage({ type: 'requestPeriod', mode, anchor: targetAnchor })) {
@@ -2216,6 +2724,7 @@
   }
 
   function getDefaultAnchor(mode) {
+    if (mode === 'overview') return 'all';
     const def = state.dataset && state.dataset.defaultAnchors;
     if (!def) return '';
     if (mode === 'week') return def.weekStart;
@@ -2264,13 +2773,8 @@
   });
 
   document.addEventListener('keydown', evt => {
-    if (evt.key === 'Escape') {
-      if (state.pickerOpen) {
-        closePeriodPicker();
-      } else if (state.lockedLegendKey) {
-        state.lockedLegendKey = null;
-        renderCurrentView();
-      }
+    if (evt.key === 'Escape' && state.pickerOpen) {
+      closePeriodPicker();
     }
   });
 
@@ -2297,7 +2801,9 @@
     }
     els.btnExport.classList.add('is-busy');
     els.btnExport.disabled = true;
-    els.exportBtnText.textContent = '生成长图中…';
+    const prevExportTitle = els.btnExport.title;
+    els.btnExport.title = '生成长图中…';
+    showToast('正在生成高清总结长图…', 2000);
 
     try {
       const theme = getTheme();
@@ -2310,8 +2816,13 @@
           calScheme: getCalScheme()
         }
       );
-      const modeName = state.mode === 'week' ? '周报' : (state.mode === 'year' ? '年度年鉴' : '月报');
-      const fileName = `PotatoVN-${modeName}-${state.currentView.anchor}.png`;
+      const modeName = state.mode === 'week'
+        ? '周报'
+        : (state.mode === 'year' ? '年度年鉴' : (state.mode === 'overview' ? '游玩总览' : '月报'));
+      const anchorSuffix = state.mode === 'overview'
+        ? ((state.dataset && state.dataset.today) || new Date().toISOString().slice(0, 10))
+        : state.currentView.anchor;
+      const fileName = `PotatoVN-${modeName}-${anchorSuffix}.png`;
 
       if (!postHostMessage({ type: 'savePng', fileName, base64: dataUrl })) {
         // Standalone browser download fallback
@@ -2323,13 +2834,13 @@
         a.remove();
         els.btnExport.classList.remove('is-busy');
         els.btnExport.disabled = false;
-        els.exportBtnText.textContent = '导出长图';
+        els.btnExport.title = prevExportTitle;
         showToast(`已生成高清总结长图：${fileName}`);
       }
     } catch (err) {
       els.btnExport.classList.remove('is-busy');
       els.btnExport.disabled = false;
-      els.exportBtnText.textContent = '导出长图';
+      els.btnExport.title = prevExportTitle;
       showToast(`生成长图失败：${err && err.message ? err.message : err}`, 5000);
     }
   });
@@ -2374,7 +2885,9 @@
       els.btnExport.classList.remove('is-busy');
       const hasData = !!(state.currentView && state.currentView.kpi && state.currentView.kpi.totalMinutes > 0);
       els.btnExport.disabled = !hasData;
-      els.exportBtnText.textContent = '导出长图';
+      els.btnExport.title = hasData
+        ? (state.mode === 'overview' ? '导出全时段生涯总览 2x 高清长图' : '导出当前周期 2x 高清总结长图')
+        : '当前周期暂无游玩记录可导出';
       if (msg.status === 'saved') {
         showToast(`总结长图已保存至：${msg.path}`, 5200);
       } else if (msg.status === 'fallback') {

@@ -16,6 +16,9 @@
         if (cs === 'a' || cs === 'b') {
           document.documentElement.setAttribute('data-cal-scheme', cs);
         }
+        if (window.chrome && window.chrome.webview) {
+          document.documentElement.setAttribute('data-host', 'pvn');
+        }
       } catch (_) {}
     })();
   </script>
@@ -25,71 +28,74 @@
   <div class="app-shell" id="appShell">
     <!-- Top Editorial Header & Controls -->
     <header class="topbar">
-      <div class="topbar-title-group">
-        <div class="eyebrow-row">
-          <span class="eyebrow-badge" id="modeEyebrow">WEEKLY BRIEF · 自然周报</span>
-          <span class="period-sub" id="periodSubtitle">正在读取本地游玩记录…</span>
+      <div class="topbar-main">
+        <div class="topbar-title-group">
+          <div class="eyebrow-row">
+            <span class="eyebrow-badge" id="modeEyebrow">WEEKLY BRIEF · 自然周报</span>
+            <span class="period-sub" id="periodSubtitle">正在读取本地游玩记录…</span>
+          </div>
+          <div class="title-row">
+            <h1 class="page-title" id="periodTitle">游玩报告</h1>
+          </div>
         </div>
-        <div class="title-row">
-          <h1 class="page-title" id="periodTitle">游玩报告</h1>
+
+        <div class="topbar-controls">
+          <div class="control-row-primary">
+            <!-- Period Navigator (placed left of mode switcher so mode tabs never shift horizontally) -->
+            <div class="period-nav" id="periodNav">
+              <button type="button" class="icon-btn" id="btnPrev" title="上一周期" aria-label="上一周期">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 3.5L5.5 8L10 12.5" />
+                </svg>
+              </button>
+              <button type="button" class="period-nav-label period-nav-trigger" id="navAnchorLabel" aria-haspopup="dialog" aria-expanded="false" title="点击快速跳转日期或周期">
+                <span class="period-nav-text" id="navAnchorText">—</span>
+                <svg class="period-nav-caret" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 4.5L6 7.5L9 4.5" />
+                </svg>
+              </button>
+              <button type="button" class="icon-btn" id="btnNext" title="下一周期" aria-label="下一周期">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5L10.5 8L6 12.5" />
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" class="icon-btn" id="btnCurrent" title="回到当期" aria-label="回到当期">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="2.2" />
+                <path d="M5.25 1.75v2.4M10.75 1.75v2.4M2.5 6.5h11" />
+                <circle cx="8" cy="10" r="1.35" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+
+            <!-- Segmented Switcher: 周报 / 月报 / 年报 / 总览 (right-anchored for zero position jump) -->
+            <div class="segmented" role="tablist" aria-label="报告周期维度">
+              <button type="button" class="seg-btn is-active" data-mode="week" role="tab" aria-selected="true">周报</button>
+              <button type="button" class="seg-btn" data-mode="month" role="tab" aria-selected="false">月报</button>
+              <button type="button" class="seg-btn" data-mode="year" role="tab" aria-selected="false">年报</button>
+              <button type="button" class="seg-btn" data-mode="overview" role="tab" aria-selected="false">总览</button>
+            </div>
+
+            <button type="button" class="icon-btn" id="btnRefresh" title="重新同步游戏库数据" aria-label="刷新数据">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13.5 8a5.5 5.5 0 1 1-1.45-3.72" />
+                <path d="M13.5 2.75v2.6h-2.6" />
+              </svg>
+            </button>
+
+            <button type="button" class="export-btn" id="btnExport" title="导出当前周期 2x 高清总结长图" aria-label="导出长图">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 2.5v7.5" />
+                <path d="M5 7.2L8 10.2l3-3" />
+                <path d="M3 12.8h10" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <p class="headline-insight" id="headlineInsight">翻阅每一段留在视觉小说里的时光。</p>
       </div>
 
-      <div class="topbar-controls">
-        <div class="control-row-primary">
-          <!-- Segmented Switcher: 周报 / 月报 / 年报 -->
-          <div class="segmented" role="tablist" aria-label="报告周期维度">
-            <button type="button" class="seg-btn is-active" data-mode="week" role="tab" aria-selected="true">周报</button>
-            <button type="button" class="seg-btn" data-mode="month" role="tab" aria-selected="false">月报</button>
-            <button type="button" class="seg-btn" data-mode="year" role="tab" aria-selected="false">年报</button>
-          </div>
-
-          <!-- Period Navigator -->
-          <div class="period-nav" id="periodNav">
-            <button type="button" class="icon-btn" id="btnPrev" title="上一周期" aria-label="上一周期">
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10 3.5L5.5 8L10 12.5" />
-              </svg>
-            </button>
-            <button type="button" class="period-nav-label period-nav-trigger" id="navAnchorLabel" aria-haspopup="dialog" aria-expanded="false" title="点击快速跳转日期或周期">
-              <span class="period-nav-text" id="navAnchorText">—</span>
-              <svg class="period-nav-caret" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 4.5L6 7.5L9 4.5" />
-              </svg>
-            </button>
-            <button type="button" class="icon-btn" id="btnNext" title="下一周期" aria-label="下一周期">
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M6 3.5L10.5 8L6 12.5" />
-              </svg>
-            </button>
-          </div>
-
-          <button type="button" class="icon-btn" id="btnCurrent" title="回到当期" aria-label="回到当期">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="2.2" />
-              <path d="M5.25 1.75v2.4M10.75 1.75v2.4M2.5 6.5h11" />
-              <circle cx="8" cy="10" r="1.35" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
-
-          <button type="button" class="icon-btn" id="btnRefresh" title="重新同步游戏库数据" aria-label="刷新数据">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M13.5 8a5.5 5.5 0 1 1-1.45-3.72" />
-              <path d="M13.5 2.75v2.6h-2.6" />
-            </svg>
-          </button>
-
-          <button type="button" class="export-btn" id="btnExport">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M8 2.5v7.5" />
-              <path d="M5 7.2L8 10.2l3-3" />
-              <path d="M3 12.8h10" />
-            </svg>
-            <span id="exportBtnText">导出长图</span>
-          </button>
-        </div>
-      </div>
+      <p class="headline-insight" id="headlineInsight">翻阅每一段留在视觉小说里的时光。</p>
     </header>
 
     <!-- Toast Banner for Export / Notifications -->
@@ -102,7 +108,7 @@
     <section class="kpi-grid" id="kpiGrid" aria-label="核心指标总览">
       <article class="bento-card kpi-card">
         <div class="kpi-head">
-          <span class="kpi-label">总游玩时长</span>
+          <span class="kpi-label" id="kpiTotalLabel">总游玩时长</span>
           <span class="delta-pill is-flat" id="kpiDeltaPill">—</span>
         </div>
         <div class="kpi-value-row">
@@ -114,8 +120,8 @@
 
       <article class="bento-card kpi-card">
         <div class="kpi-head">
-          <span class="kpi-label">活跃日均时长</span>
-          <span class="kpi-subtle-tag">真实强度</span>
+          <span class="kpi-label" id="kpiActiveAvgLabel">活跃日均时长</span>
+          <span class="kpi-subtle-tag" id="kpiActiveAvgBadge">真实强度</span>
         </div>
         <div class="kpi-value-row">
           <span class="kpi-number" id="kpiActiveAvgMain">0.0</span>
@@ -126,7 +132,7 @@
 
       <article class="bento-card kpi-card">
         <div class="kpi-head">
-          <span class="kpi-label">活跃与连续打卡</span>
+          <span class="kpi-label" id="kpiActiveDaysLabel">活跃与连续打卡</span>
           <span class="kpi-subtle-tag" id="kpiStreakBadge">连续 0 天</span>
         </div>
         <div class="kpi-value-row">
@@ -138,8 +144,8 @@
 
       <article class="bento-card kpi-card">
         <div class="kpi-head">
-          <span class="kpi-label">作品涉猎与完结</span>
-          <span class="kpi-subtle-tag" id="kpiCompletedBadge">通关 0 部</span>
+          <span class="kpi-label" id="kpiGamesLabel">游玩作品统计</span>
+          <span class="kpi-subtle-tag" id="kpiCompletedBadge">玩过 0 部</span>
         </div>
         <div class="kpi-value-row">
           <span class="kpi-number" id="kpiGamesMain">0</span>

@@ -24,7 +24,8 @@ public sealed class PlayReportPage : Page
     private const string VirtualAppHost = "report.potatovn.local";
     private const string VirtualCoverHost = "covers.potatovn.local";
 
-    private static readonly Color DarkCanvasColor = Color.FromArgb(255, 17, 18, 21);   // #111215
+    private static readonly Color TransparentColor = Color.FromArgb(0, 0, 0, 0);
+    private static readonly Color DarkCanvasColor = Color.FromArgb(255, 17, 18, 21);    // #111215
     private static readonly Color LightCanvasColor = Color.FromArgb(255, 245, 246, 248); // #F5F6F8
 
     private static readonly HashSet<PlayReportPage> ActivePages = new();
@@ -36,6 +37,7 @@ public sealed class PlayReportPage : Page
         WriteIndented = false
     };
 
+    private readonly Border _canvasBorder;
     private readonly Grid _rootGrid;
     private readonly Border _statusOverlay;
     private readonly TextBlock _statusText;
@@ -95,7 +97,18 @@ public sealed class PlayReportPage : Page
         };
 
         _rootGrid.Children.Add(_statusOverlay);
-        Content = _rootGrid;
+
+        _canvasBorder = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 0, 16),
+            Child = _rootGrid
+        };
+
+        Content = _canvasBorder;
 
         ApplyHostBackgroundBrush();
 
@@ -210,16 +223,39 @@ public sealed class PlayReportPage : Page
         }
     }
 
+    private Brush ResolveCardStrokeBrush(bool dark)
+    {
+        try
+        {
+            if (Application.Current?.Resources is not null &&
+                Application.Current.Resources.TryGetValue("CardStrokeColorDefaultBrush", out object? res) &&
+                res is Brush themedBrush)
+            {
+                return themedBrush;
+            }
+        }
+        catch
+        {
+            // Fall back to WinUI 3 CardStrokeColorDefault equivalents
+        }
+
+        return new SolidColorBrush(dark
+            ? Color.FromArgb(24, 255, 255, 255)
+            : Color.FromArgb(20, 15, 23, 42));
+    }
+
     private void ApplyHostBackgroundBrush()
     {
         bool dark = IsDarkThemeActive();
         Color bg = dark ? DarkCanvasColor : LightCanvasColor;
         Color fg = dark ? Color.FromArgb(255, 232, 234, 240) : Color.FromArgb(255, 28, 32, 40);
 
-        var brush = new SolidColorBrush(bg);
-        Background = brush;
-        _rootGrid.Background = brush;
-        _statusOverlay.Background = brush;
+        var bgBrush = new SolidColorBrush(bg);
+        Background = new SolidColorBrush(TransparentColor);
+        _canvasBorder.Background = bgBrush;
+        _canvasBorder.BorderBrush = ResolveCardStrokeBrush(dark);
+        _rootGrid.Background = bgBrush;
+        _statusOverlay.Background = bgBrush;
         _statusText.Foreground = new SolidColorBrush(fg);
 
         if (_webView is not null)
@@ -227,6 +263,12 @@ public sealed class PlayReportPage : Page
             try
             {
                 _webView.DefaultBackgroundColor = bg;
+                if (_webView.CoreWebView2 is not null)
+                {
+                    _webView.CoreWebView2.Profile.PreferredColorScheme = dark
+                        ? CoreWebView2PreferredColorScheme.Dark
+                        : CoreWebView2PreferredColorScheme.Light;
+                }
             }
             catch
             {
@@ -258,11 +300,12 @@ public sealed class PlayReportPage : Page
             Directory.CreateDirectory(userDataFolder);
 
             bool dark = IsDarkThemeActive();
+            Color initBg = dark ? DarkCanvasColor : LightCanvasColor;
             var webView = new WebView2
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Stretch,
-                DefaultBackgroundColor = dark ? DarkCanvasColor : LightCanvasColor,
+                DefaultBackgroundColor = initBg,
                 Opacity = 0
             };
 
@@ -279,7 +322,19 @@ public sealed class PlayReportPage : Page
             await webView.EnsureCoreWebView2Async(env);
             if (_disposed || webView.CoreWebView2 is null) return;
 
+            webView.DefaultBackgroundColor = initBg;
+
             var core = webView.CoreWebView2;
+            try
+            {
+                core.Profile.PreferredColorScheme = dark
+                    ? CoreWebView2PreferredColorScheme.Dark
+                    : CoreWebView2PreferredColorScheme.Light;
+            }
+            catch
+            {
+                // Ignore on older WebView2 runtimes without Profile API
+            }
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
@@ -621,6 +676,7 @@ public sealed class PlayReportPage : Page
     {
         "month" => "month",
         "year" => "year",
+        "overview" => "overview",
         _ => "week"
     };
 
@@ -628,6 +684,7 @@ public sealed class PlayReportPage : Page
     {
         "month" => dataset.DefaultAnchors.Month,
         "year" => dataset.DefaultAnchors.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        "overview" => "all",
         _ => dataset.DefaultAnchors.WeekStart
     };
 

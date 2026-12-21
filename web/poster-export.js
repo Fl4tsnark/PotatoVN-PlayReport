@@ -2,6 +2,27 @@
   'use strict';
 
   const FONT_SANS = '"Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+  const MONO_BLUE_STEPS = [1, 0.75, 0.56, 0.42, 0.34, 0.28];
+  const NATIVE_STATUS_LABELS = {
+    playing: '在玩',
+    played: '玩过',
+    shelved: '搁置',
+    abandoned: '抛弃',
+    want: '想玩',
+    none: '未设置'
+  };
+
+  function normalizeStatusLabel(playStatus, rawLabel) {
+    if (playStatus && NATIVE_STATUS_LABELS[playStatus]) {
+      return NATIVE_STATUS_LABELS[playStatus];
+    }
+    const s = String(rawLabel || '').trim();
+    if (s === '攻略中') return '在玩';
+    if (s === '已通关' || s === '本期通关') return '玩过';
+    if (s === '弃坑') return '抛弃';
+    if (s === '未标记' || !s) return '未设置';
+    return s;
+  }
 
   function getThemeTokens(theme) {
     if (theme === 'light') {
@@ -18,8 +39,15 @@
         watermark: 'rgba(15, 23, 42, 0.045)',
         accent: '#436EE8',
         accentSoft: 'rgba(67, 110, 232, 0.11)',
+        accentBorder: 'rgba(67, 110, 232, 0.24)',
         gold: '#B8822E',
         goldSoft: 'rgba(184, 130, 46, 0.13)',
+        goldFade: 'rgba(184, 130, 46, 0.55)',
+        champBorder: 'rgba(184, 130, 46, 0.26)',
+        champGlowAlpha: 0.14,
+        soloSubText: '#485266',
+        emptyTroughFill: 'rgba(15, 23, 42, 0.038)',
+        emptyTroughBorder: 'rgba(15, 23, 42, 0.08)',
         upFg: '#1F8F63',
         upBg: 'rgba(31, 143, 99, 0.12)',
         downFg: '#B86F24',
@@ -27,24 +55,25 @@
         palette: ['#CC7419', '#188C73', '#C4486A', '#7352CC', '#548C34', '#646F84'],
         entityPalette: ['#CC7419', '#188C73', '#C4486A', '#7352CC', '#548C34', '#2C88BF', '#CC6F52', '#6A9D54'],
         statusColors: {
-          played: '#1F8F63',
-          playing: '#436EE8',
-          shelved: '#CF8C40',
-          abandoned: '#C65F7A',
-          want: '#7D64D6',
-          none: '#8B94A6'
+          played: '#28A745',
+          playing: '#3B68E8',
+          shelved: '#D97E14',
+          abandoned: '#C44B4B',
+          want: '#D96B91',
+          none: '#808896'
         },
         heat: ['rgba(15,23,42,0.055)', 'rgba(67,110,232,0.22)', 'rgba(67,110,232,0.42)', 'rgba(67,110,232,0.68)', '#3C66E0'],
+        peakBarShadow: 'rgba(67, 110, 232, 0.28)',
         goldBorder: 'rgba(184, 130, 46, 0.38)',
         calTheme: {
-          fills: ['#FAFBFD', '#F0F4FC', '#E2EBFA', '#CFE0FA', '#BAD3F8'],
-          borders: ['rgba(15,23,42,0.075)', 'rgba(67,110,232,0.14)', 'rgba(67,110,232,0.22)', 'rgba(67,110,232,0.31)', 'rgba(67,110,232,0.42)'],
-          texts: ['#949DAD', '#1E2534', '#182135', '#132042', '#0F1D44'],
+          fills: ['#FAFBFD', 'rgba(67,110,232,0.08)', 'rgba(67,110,232,0.16)', 'rgba(67,110,232,0.27)', 'rgba(67,110,232,0.40)'],
+          borders: ['rgba(15,23,42,0.075)', 'rgba(67,110,232,0.16)', 'rgba(67,110,232,0.26)', 'rgba(67,110,232,0.38)', 'rgba(67,110,232,0.54)'],
+          texts: ['#6F7A8E', '#1E2A44', '#172446', '#10204C', '#0B1942'],
           futureBorder: 'rgba(15,23,42,0.18)',
-          futureText: 'rgba(20,23,31,0.33)',
-          todayBorder: 'rgba(58,100,224,0.72)',
-          pipBg: 'rgba(255,255,255,0.76)',
-          pipBorder: 'rgba(67,110,232,0.12)',
+          futureText: 'rgba(20,23,31,0.42)',
+          todayBorder: 'rgba(58,100,224,0.80)',
+          todayHighNum: '#183BB3',
+          todayHighDot: '#2750D8',
           wdWeekend: 'rgba(67,110,232,0.72)'
         },
         glowAlpha: 0.13
@@ -63,8 +92,15 @@
       watermark: 'rgba(255, 255, 255, 0.042)',
       accent: '#638FFF',
       accentSoft: 'rgba(99, 143, 255, 0.16)',
+      accentBorder: 'rgba(99, 143, 255, 0.28)',
       gold: '#E0B168',
       goldSoft: 'rgba(224, 177, 104, 0.16)',
+      goldFade: 'rgba(224, 177, 104, 0.54)',
+      champBorder: 'rgba(224, 177, 104, 0.22)',
+      champGlowAlpha: 0.24,
+      soloSubText: '#B2BACB',
+      emptyTroughFill: 'rgba(255, 255, 255, 0.032)',
+      emptyTroughBorder: 'rgba(255, 255, 255, 0.068)',
       upFg: '#58C496',
       upBg: 'rgba(88, 196, 150, 0.14)',
       downFg: '#E09F5A',
@@ -72,24 +108,25 @@
       palette: ['#E6A154', '#42C4A5', '#E37895', '#A58AF0', '#94C76B', '#8A94A8'],
       entityPalette: ['#E6A154', '#42C4A5', '#E37895', '#A58AF0', '#94C76B', '#56B4E2', '#DE8468', '#84B56E'],
       statusColors: {
-        played: '#58C496',
+        played: '#4CD26B',
         playing: '#638FFF',
-        shelved: '#DB9D57',
-        abandoned: '#D4748D',
-        want: '#937CE8',
-        none: '#5E6678'
+        shelved: '#F0A038',
+        abandoned: '#DD6B6B',
+        want: '#F2A0BA',
+        none: '#828A99'
       },
       heat: ['rgba(255,255,255,0.045)', 'rgba(99,143,255,0.23)', 'rgba(99,143,255,0.44)', 'rgba(99,143,255,0.70)', '#7BA2FF'],
+      peakBarShadow: 'rgba(99, 143, 255, 0.34)',
       goldBorder: 'rgba(224, 177, 104, 0.38)',
       calTheme: {
-        fills: ['rgba(255,255,255,0.028)', 'rgba(158,170,196,0.085)', 'rgba(158,170,196,0.155)', 'rgba(158,170,196,0.24)', 'rgba(158,170,196,0.345)'],
-        borders: ['rgba(255,255,255,0.075)', 'rgba(158,170,196,0.155)', 'rgba(168,180,206,0.24)', 'rgba(182,194,220,0.34)', 'rgba(202,214,238,0.46)'],
-        texts: ['rgba(242,244,248,0.48)', 'rgba(242,244,248,0.86)', 'rgba(242,244,248,0.92)', '#F5F7FB', '#FFFFFF'],
+        fills: ['rgba(255,255,255,0.026)', 'rgba(99,143,255,0.12)', 'rgba(99,143,255,0.23)', 'rgba(99,143,255,0.37)', 'rgba(99,143,255,0.54)'],
+        borders: ['rgba(255,255,255,0.072)', 'rgba(99,143,255,0.22)', 'rgba(99,143,255,0.34)', 'rgba(99,143,255,0.48)', 'rgba(123,162,255,0.68)'],
+        texts: ['rgba(242,244,248,0.64)', 'rgba(242,244,248,0.88)', 'rgba(242,244,248,0.94)', '#F5F8FF', '#FFFFFF'],
         futureBorder: 'rgba(255,255,255,0.17)',
-        futureText: 'rgba(242,244,248,0.35)',
-        todayBorder: 'rgba(126,164,255,0.76)',
-        pipBg: 'rgba(17,18,21,0.56)',
-        pipBorder: 'rgba(255,255,255,0.12)',
+        futureText: 'rgba(242,244,248,0.44)',
+        todayBorder: 'rgba(132,170,255,0.88)',
+        todayHighNum: '#FFFFFF',
+        todayHighDot: '#DCE8FF',
         wdWeekend: 'rgba(154,180,240,0.78)'
       },
       glowAlpha: 0.18
@@ -333,6 +370,159 @@
     return h >= 100 ? `${Math.round(h)}h` : `${h.toFixed(1)}h`;
   }
 
+  function fmtAxisTick(mins) {
+    const m = Math.max(0, Math.round(mins || 0));
+    if (m <= 0) return '0';
+    if (m < 60) return `${m}m`;
+    const h = m / 60;
+    if (Math.abs(h - Math.round(h)) < 0.05 || h >= 4) {
+      return `${Math.round(h)}h`;
+    }
+    return `${h.toFixed(1)}h`;
+  }
+
+  function computeNiceAxisScale(rawMaxMins) {
+    const base = Math.max(60, Math.round(rawMaxMins || 0));
+    let niceMaxMins;
+    if (base <= 60) {
+      niceMaxMins = 60;
+    } else if (base <= 120) {
+      niceMaxMins = 120;
+    } else {
+      const hrs = base / 60;
+      let stepHrs = 2;
+      if (hrs >= 100) stepHrs = 10;
+      else if (hrs >= 30) stepHrs = 4;
+      else stepHrs = 2;
+      niceMaxMins = Math.ceil(hrs / stepHrs) * stepHrs * 60;
+    }
+    const midMins = Math.round(niceMaxMins / 2);
+    return {
+      maxMins: niceMaxMins,
+      midMins,
+      maxLabel: fmtAxisTick(niceMaxMins),
+      midLabel: fmtAxisTick(midMins)
+    };
+  }
+
+  function normalizePeriodTitle(view) {
+    const raw = (view && view.periodTitle) || '游玩报告';
+    if (view && view.mode === 'week') {
+      return raw.replace(/(\d+)\s*月\s*(\d+)\s*日/g, '$1 月 $2 日');
+    }
+    return raw;
+  }
+
+  function normalizeStreakRangeText(raw, isOverview) {
+    const s = String(raw || '').trim();
+    if (!s || isOverview) return s;
+    const singleCn = /^(\d{1,2})\s*月\s*(\d{1,2})\s*日$/.exec(s);
+    if (singleCn) {
+      return `${String(Number(singleCn[1])).padStart(2, '0')}.${String(Number(singleCn[2])).padStart(2, '0')}`;
+    }
+    const dotRange = /^(\d{1,2})\.(\d{1,2})\s*[–—-]\s*(\d{1,2})\.(\d{1,2})$/.exec(s);
+    if (dotRange) {
+      const p = v => String(Number(v)).padStart(2, '0');
+      return `${p(dotRange[1])}.${p(dotRange[2])} – ${p(dotRange[3])}.${p(dotRange[4])}`;
+    }
+    return s;
+  }
+
+  function formatCompactPeakDayDate(rawDate, isOverview) {
+    const s = String(rawDate || '').trim();
+    if (!s || s === '暂无记录' || s === '—') return s || '—';
+    if (isOverview) {
+      const mFull = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(s);
+      if (mFull) return `${mFull[1].slice(2)}.${mFull[2]}.${mFull[3]}`;
+      return s;
+    }
+    const mCn = /^(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*·\s*(周[一二三四五六日]))?$/.exec(s);
+    if (mCn) {
+      const mm = String(Number(mCn[1])).padStart(2, '0');
+      const dd = String(Number(mCn[2])).padStart(2, '0');
+      return mCn[3] ? `${mm}.${dd} ${mCn[3]}` : `${mm}.${dd}`;
+    }
+    return s;
+  }
+
+  function buildOverviewTimelineComment(timeline, isYearlyTimeline, todayYear) {
+    const items = timeline || [];
+    if (items.length === 0) return '暂无游玩趋势演进数据。';
+    const activeItems = items.filter(t => (t.minutes || 0) > 0);
+    if (activeItems.length === 0) return '尚未记录到按日统计的游玩时长演进。';
+
+    const peak = [...activeItems].sort((a, b) => (b.minutes || 0) - (a.minutes || 0))[0];
+    if (!isYearlyTimeline) {
+      return `当前足迹分布于 ${activeItems.length} 个活跃月份，${peak.label}以 ${fmtDur(peak.minutes)} 居全年之首。`;
+    }
+
+    if (items.length >= 2) {
+      const last = items[items.length - 1];
+      const prev = items[items.length - 2];
+      const lastLabel = String(last.label || '').replace(/\s+/g, '');
+      const prevLabel = String(prev.label || '').replace(/\s+/g, '');
+      const isOngoingYear = todayYear && String(last.key) === String(todayYear);
+
+      if ((prev.minutes || 0) > 0 && (last.minutes || 0) > 0) {
+        const diff = last.minutes - prev.minutes;
+        const pct = Math.round((Math.abs(diff) / prev.minutes) * 100);
+        const prefix = isOngoingYear ? `截至目前，${lastLabel}` : lastLabel;
+        if (Math.abs(diff) < 30 || pct === 0) {
+          return `${prefix}投入 ${fmtDur(last.minutes)}，与 ${prevLabel}基本持平（活跃 ${last.activeDays || 0} 天）。`;
+        }
+        if (diff > 0) {
+          return `${prefix}较 ${prevLabel}增长 ${pct}%（+${fmtDur(diff)}），累计活跃 ${last.activeDays || 0} 天。`;
+        }
+        return `${prefix}已投入 ${fmtDur(last.minutes)}，较 ${prevLabel}低 ${pct}%（-${fmtDur(Math.abs(diff))}）。`;
+      }
+      if ((last.minutes || 0) > 0 && (prev.minutes || 0) <= 0) {
+        return `${lastLabel}重启推作记录，累计投入 ${fmtDur(last.minutes)}（活跃 ${last.activeDays || 0} 天）。`;
+      }
+    }
+
+    return `共跨越 ${activeItems.length} 个活跃年份，${String(peak.label || '').replace(/\s+/g, '')}以 ${fmtDur(peak.minutes)} 创生涯峰值。`;
+  }
+
+  function drawCollectorCardBg(ctx, x, y, w, h, radius, glowRgb, tk) {
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, radius);
+    ctx.fillStyle = tk.cardSubtle;
+    ctx.fill();
+    ctx.clip();
+
+    const glowCx = x + w * 0.18;
+    const glowCy = y + h * 0.22;
+    const glowGrad = ctx.createRadialGradient(glowCx, glowCy, 8, glowCx, glowCy, Math.max(w * 0.68, 220));
+    glowGrad.addColorStop(0, `rgba(${glowRgb[0]}, ${glowRgb[1]}, ${glowRgb[2]}, ${tk.champGlowAlpha})`);
+    glowGrad.addColorStop(1, `rgba(${glowRgb[0]}, ${glowRgb[1]}, ${glowRgb[2]}, 0)`);
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+
+    roundRectPath(ctx, x, y, w, h, radius);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = tk.champBorder;
+    ctx.stroke();
+  }
+
+  function drawGoldRuler(ctx, x, y, w, ratio, tk) {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    if (clamped < 1) {
+      roundRectPath(ctx, x, y, w, 3, 99);
+      ctx.fillStyle = tk.track;
+      ctx.fill();
+    }
+    if (clamped > 0) {
+      const fillW = clamped >= 1 ? w : Math.max(6, w * clamped);
+      const goldGrad = ctx.createLinearGradient(x, 0, x + fillW, 0);
+      goldGrad.addColorStop(0, tk.gold);
+      goldGrad.addColorStop(1, tk.goldFade);
+      roundRectPath(ctx, x, y, fillW, 3, 99);
+      ctx.fillStyle = goldGrad;
+      ctx.fill();
+    }
+  }
+
   function fmtBigDur(mins) {
     const m = Math.max(0, Math.round(mins || 0));
     if (m < 60) return { val: String(m), unit: '分钟' };
@@ -360,16 +550,14 @@
   }
 
   function drawStatusBadgePill(ctx, g, x, y, tk) {
-    if (g.completedInPeriod) {
-      return drawPill(ctx, '本期通关', x, y, tk.upFg, tk.upBg, 10, 18);
-    }
+    const lbl = normalizeStatusLabel(g.playStatus, g.playStatusLabel);
     if (g.playStatus === 'played') {
-      return drawPill(ctx, g.playStatusLabel || '已通关', x, y, tk.upFg, tk.upBg, 10, 18);
+      return drawPill(ctx, lbl, x, y, tk.statusColors.played, tk.upBg, 10, 18);
     }
     if (g.playStatus === 'playing') {
-      return drawPill(ctx, g.playStatusLabel || '攻略中', x, y, tk.accent, tk.accentSoft, 10, 18);
+      return drawPill(ctx, lbl, x, y, tk.statusColors.playing, tk.accentSoft, 10, 18);
     }
-    return drawPill(ctx, g.playStatusLabel || '未标记', x, y, tk.textSecondary, tk.track, 10, 18);
+    return drawPill(ctx, lbl, x, y, tk.textSecondary, tk.track, 10, 18);
   }
 
   async function renderLongPosterPng(view, dataset, theme, options = {}) {
@@ -380,13 +568,14 @@
     const INNER_W = W - PAD * 2; // 932
     const GAP = 14;
 
-    const maxGames = view.mode === 'year' ? 10 : 8;
+    const isOverview = view.mode === 'overview';
+    const maxGames = (view.mode === 'year' || view.mode === 'month' || isOverview) ? 10 : 6;
     const topGames = (view.games || []).slice(0, maxGames);
     const coverImages = await Promise.all(topGames.map(g => loadImageSafe(g.coverUrl)));
     const heroImg = coverImages[0] || null;
     const glowRgb = extractDominantRgb(heroImg);
 
-    const addedThumbs = (view.mode === 'month' && view.appreciation && view.appreciation.newAddedGames)
+    const addedThumbs = ((view.mode === 'month' || isOverview) && view.appreciation && view.appreciation.newAddedGames)
       ? await Promise.all(view.appreciation.newAddedGames.slice(0, 4).map(ng => loadImageSafe(ng.coverUrl)))
       : [];
 
@@ -398,16 +587,20 @@
     let bodyH = 0;
 
     // Precompute exact section heights per mode
-    const yearRunners = view.mode === 'year' ? topGames.slice(4) : [];
-    const hasYearPortrait = view.mode === 'year' &&
+    const yearPodium = (view.mode === 'year' || isOverview) ? topGames.slice(1, 4) : [];
+    const yearRunners = (view.mode === 'year' || isOverview) ? topGames.slice(4) : [];
+    const hasYearPortrait = (view.mode === 'year' || isOverview) &&
       ((view.studios && view.studios.length > 0) || (view.tags && view.tags.length > 0));
     const yearHeatmapH = 186;
-    const yearTrendMilestoneH = 232;
+    const yearTrendMilestoneH = 240;
     const yearRunnerRows = Math.ceil(yearRunners.length / 2);
+    const honorUpperH = yearPodium.length === 0 ? 212 : 244;
+    const honorDirH = yearRunnerRows > 0 ? (22 + yearRunnerRows * 56) : 0;
     const yearHonorHallH = topGames.length > 0
-      ? (50 + 354 + (yearRunnerRows > 0 ? (28 + yearRunnerRows * 70 + Math.max(0, yearRunnerRows - 1) * 10) : 0) + 20)
+      ? (50 + honorUpperH + honorDirH + 18)
       : 0;
-    const yearPortraitH = hasYearPortrait ? 226 : 0;
+    const yearPortraitH = hasYearPortrait ? 238 : 0;
+    const overviewHabitAppSplitH = 236;
 
     const hasPeriodPortrait = ((view.studios && view.studios.length > 0) || (view.tags && view.tags.length > 0));
     const periodStudiosShown = Math.min(3, (view.studios && view.studios.length) || 0);
@@ -415,28 +608,30 @@
       ? (62 + Math.max(88, Math.max(1, periodStudiosShown) * 38) + 16)
       : 0;
 
-    // Weekly exact heights (7:5 Split with #01 + #02..#05 unified in right card, #06+ overflow if >5 games, + consistent Period Portrait)
-    const weekInlineRunners = view.mode === 'week' ? topGames.slice(1, 5) : [];
-    const weekOverflowRunners = view.mode === 'week' ? topGames.slice(5) : [];
+    // Weekly exact heights (7:5 Split with 01 full-height cover collector card + inline companion directory; zero orphan bottom card)
+    const totalWeekGames = (view.games || []).length;
+    const weekInlineLimit = totalWeekGames <= 6 ? 5 : 4;
+    const weekInlineRunners = view.mode === 'week' ? topGames.slice(1, 1 + weekInlineLimit) : [];
+    const weekHiddenCount = view.mode === 'week' ? Math.max(0, totalWeekGames - 1 - weekInlineRunners.length) : 0;
+    const weekChampBoxH = 200;
     const weekRightNeededH = weekInlineRunners.length > 0
-      ? (50 + 168 + 14 + weekInlineRunners.length * 66 + Math.max(0, weekInlineRunners.length - 1) * 8 + 18)
-      : 318;
-    const weekSplitH = Math.max(336, weekRightNeededH);
-    const weekOverflowRows = Math.ceil(weekOverflowRunners.length / 2);
-    const weekOverflowH = weekOverflowRows > 0
-      ? (50 + weekOverflowRows * 70 + Math.max(0, weekOverflowRows - 1) * 10 + 18)
-      : 0;
+      ? (46 + weekChampBoxH + 28 + weekInlineRunners.length * 56 + (weekHiddenCount > 0 ? 34 : 0) + 14)
+      : (46 + weekChampBoxH + 14 + 58 + 16);
+    const weekSplitH = Math.max(344, weekRightNeededH);
 
-    // Monthly exact heights:
+    // Monthly exact heights (Unified 1:1 Honor Hall matching Annual & Overview!):
     // Row 1: Full-width 31-day chart (exact same height for Stacked Bars & Calendar Heatmap!)
-    // Row 2: Full-width Hero Banner + 2-Col Ranking (tight natural height for 1..7 games, zero empty void!)
+    // Row 2: Unified 1:1 Monthly Honor Hall (Solo Banner when 1 game, 1:1 Split + 05+ Directory when >= 2 games)
     // Row 3: Equal-Height 7:5 Split (Left: Side-by-side W1..W5 & Mon..Sun Rhythm; Right: Appreciation Overview)
     // Row 4: Full-width Consistent Monthly Studio & Tag Imprint
     const monthChartH = 248;
-    const monthRunners = view.mode === 'month' ? topGames.slice(1, 7) : [];
+    const monthPodium = view.mode === 'month' ? topGames.slice(1, 4) : [];
+    const monthRunners = view.mode === 'month' ? topGames.slice(4) : [];
     const monthRunnerRows = Math.ceil(monthRunners.length / 2);
+    const monthHonorUpperH = monthPodium.length === 0 ? 212 : 244;
+    const monthHonorDirH = monthRunnerRows > 0 ? (22 + monthRunnerRows * 56) : 0;
     const monthRankingH = topGames.length > 0
-      ? (46 + 168 + (monthRunnerRows > 0 ? (28 + monthRunnerRows * 70 + Math.max(0, monthRunnerRows - 1) * 10) : 0) + 18)
+      ? (50 + monthHonorUpperH + monthHonorDirH + 18)
       : 0;
     const monthRhythmAppSplitH = 236;
 
@@ -444,9 +639,13 @@
       bodyH = yearHeatmapH + GAP + yearTrendMilestoneH;
       if (yearHonorHallH > 0) bodyH += GAP + yearHonorHallH;
       if (yearPortraitH > 0) bodyH += GAP + yearPortraitH;
+    } else if (isOverview) {
+      bodyH = yearTrendMilestoneH;
+      if (yearHonorHallH > 0) bodyH += GAP + yearHonorHallH;
+      bodyH += GAP + overviewHabitAppSplitH;
+      if (yearPortraitH > 0) bodyH += GAP + yearPortraitH;
     } else if (view.mode === 'week') {
       bodyH = weekSplitH
-        + (weekOverflowH > 0 ? GAP + weekOverflowH : 0)
         + (periodPortraitH > 0 ? GAP + periodPortraitH : 0);
     } else {
       bodyH = monthChartH
@@ -506,10 +705,45 @@
           coverImages.slice(0, 4),
           yearRunners,
           coverImages.slice(4),
+          glowRgb,
           tk
         );
         y += yearHonorHallH + GAP;
       }
+
+      if (yearPortraitH > 0) {
+        const halfW = (INNER_W - GAP) / 2;
+        drawStudiosCard(ctx, PAD, y, halfW, yearPortraitH, view, tk);
+        drawTagsCard(ctx, PAD + halfW + GAP, y, halfW, yearPortraitH, view, tk);
+        y += yearPortraitH + GAP;
+      }
+    } else if (isOverview) {
+      const todayYear = (dataset && dataset.today) ? Number(String(dataset.today).slice(0, 4)) : new Date().getFullYear();
+      drawOverviewTimelineCard(ctx, PAD, y, col7W, yearTrendMilestoneH, view, todayYear, tk);
+      drawOverviewMilestonesCard(ctx, PAD + col7W + GAP, y, col5W, yearTrendMilestoneH, view, tk);
+      y += yearTrendMilestoneH + GAP;
+
+      if (yearHonorHallH > 0) {
+        drawAnnualHonorHallCard(
+          ctx,
+          PAD,
+          y,
+          INNER_W,
+          yearHonorHallH,
+          view,
+          topGames.slice(0, 4),
+          coverImages.slice(0, 4),
+          yearRunners,
+          coverImages.slice(4),
+          glowRgb,
+          tk
+        );
+        y += yearHonorHallH + GAP;
+      }
+
+      drawOverviewWeekdayCard(ctx, PAD, y, col7W, overviewHabitAppSplitH, view, tk);
+      drawMonthlyAppreciationCard(ctx, PAD + col7W + GAP, y, col5W, overviewHabitAppSplitH, view, addedThumbs, tk);
+      y += overviewHabitAppSplitH + GAP;
 
       if (yearPortraitH > 0) {
         const halfW = (INNER_W - GAP) / 2;
@@ -525,22 +759,18 @@
         y,
         col5W,
         weekSplitH,
-        '本周主打与作品单',
-        '#01 本周主打',
+        '本周游玩排行',
+        '01 本周最常玩',
         view,
         topGames[0],
         heroImg,
         weekInlineRunners,
-        coverImages.slice(1, 5),
+        coverImages.slice(1, 1 + weekInlineRunners.length),
+        weekHiddenCount,
         glowRgb,
         tk
       );
       y += weekSplitH + GAP;
-
-      if (weekOverflowH > 0) {
-        drawTwoColRunnerUpCard(ctx, PAD, y, INNER_W, weekOverflowH, '更多本周涉猎作品', (view.games || []).length, weekOverflowRunners, coverImages.slice(5), false, tk);
-        y += weekOverflowH + GAP;
-      }
 
       if (periodPortraitH > 0) {
         drawPeriodPortraitFullCard(ctx, PAD, y, INNER_W, periodPortraitH, view, '本周', tk);
@@ -555,19 +785,19 @@
       }
       y += monthChartH + GAP;
 
-      // Monthly Row 2: Full-Width Editorial Hero Banner + 2-Column Ranking
+      // Monthly Row 2: Unified 1:1 Honor Hall (Solo Banner when 1 game, 1:1 Split + 05+ Directory when >= 2 games)
       if (monthRankingH > 0) {
-        drawMonthlyHeroAndRankingCard(
+        drawAnnualHonorHallCard(
           ctx,
           PAD,
           y,
           INNER_W,
           monthRankingH,
           view,
-          topGames[0],
-          heroImg,
+          topGames.slice(0, 4),
+          coverImages.slice(0, 4),
           monthRunners,
-          coverImages.slice(1, 7),
+          coverImages.slice(4),
           glowRgb,
           tk
         );
@@ -613,9 +843,12 @@
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
 
+    const ov = view.overview || {};
     const wmText = view.mode === 'year'
       ? String(view.anchor)
-      : (view.mode === 'month' ? String(view.anchor).replace('-', '.') : 'WEEKLY');
+      : (view.mode === 'overview'
+        ? String(ov.spanWatermark || 'ALL TIME')
+        : (view.mode === 'month' ? String(view.anchor).replace('-', '.') : 'WEEKLY'));
     ctx.font = `800 64px ${FONT_SANS}`;
     const wmWidth = ctx.measureText(wmText).width;
     ctx.fillStyle = tk.watermark;
@@ -626,7 +859,9 @@
 
     const modeTag = view.mode === 'week'
       ? 'POTATOVN · WEEKLY BRIEF'
-      : (view.mode === 'year' ? 'POTATOVN · ANNUAL ALMANAC' : 'POTATOVN · MONTHLY REPORT');
+      : (view.mode === 'year'
+        ? 'POTATOVN · ANNUAL ALMANAC'
+        : (view.mode === 'overview' ? 'POTATOVN · LIFETIME OVERVIEW' : 'POTATOVN · MONTHLY REPORT'));
     const pillW = drawPill(ctx, modeTag, x + 24, y + 18, tk.accent, tk.accentSoft, 10.5, 20);
 
     const safeTextMaxW = Math.max(360, w - 48 - wmWidth - 26);
@@ -637,7 +872,7 @@
 
     ctx.font = `700 28px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(ellipsize(ctx, view.periodTitle || '游玩报告', safeTextMaxW), x + 24, y + 72);
+    ctx.fillText(ellipsize(ctx, normalizePeriodTitle(view), safeTextMaxW), x + 24, y + 72);
 
     ctx.font = `400 13px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
@@ -652,42 +887,86 @@
     const kpi = view.kpi || {};
     const tDur = fmtBigDur(kpi.totalMinutes);
     const aDur = fmtBigDur(kpi.activeDailyAvgMinutes);
+    const isOverview = view.mode === 'overview';
+    const ov = view.overview || {};
     const prevLbl = view.mode === 'week' ? '上周' : (view.mode === 'year' ? '去年' : '上月');
 
-    const items = [
-      {
-        label: '总游玩时长',
-        badge: kpi.deltaText || '持平',
-        badgeDir: kpi.deltaDirection || 'flat',
-        val: tDur.val,
-        unit: tDur.unit,
-        sub: `${(kpi.totalMinutes || 0).toLocaleString()} 分钟 · ${prevLbl} ${fmtDur(kpi.prevTotalMinutes)}`
-      },
-      {
-        label: '活跃日均时长',
-        badge: '真实强度',
-        badgeDir: 'flat',
-        val: aDur.val,
-        unit: `${aDur.unit}/活跃日`,
-        sub: `自然日均 ${fmtDur(kpi.calendarDailyAvgMinutes)}（按 ${kpi.elapsedCalendarDays || 0} 天）`
-      },
-      {
-        label: '活跃与连续打卡',
-        badge: `连续 ${kpi.longestStreakDays || 0} 天`,
-        badgeDir: 'flat',
-        val: String(kpi.activeDays || 0),
-        unit: '天活跃',
-        sub: kpi.longestStreakDays > 0 ? `连续区间 ${kpi.streakRangeText}` : '暂无连续记录'
-      },
-      {
-        label: '作品涉猎与完结',
-        badge: `通关 ${kpi.completedInPeriodCount || 0} 部`,
-        badgeDir: kpi.completedInPeriodCount > 0 ? 'up' : 'flat',
-        val: String(kpi.playedGamesCount || 0),
-        unit: '部作品',
-        sub: `本期新入库 ${kpi.newAddedCount || 0} 部作品`
-      }
-    ];
+    const items = isOverview
+      ? (() => {
+          const totalLib = ov.totalLibraryGames || kpi.newAddedCount || 0;
+          const completedAll = ov.completedGamesCount || kpi.completedInPeriodCount || 0;
+          const playedAll = ov.playedGamesCount || kpi.playedGamesCount || 0;
+          const compRate = playedAll > 0 ? Math.round((completedAll / playedAll) * 100) : 0;
+          const peakDayMins = ov.milestones && ov.milestones.peakDayMinutes ? ov.milestones.peakDayMinutes : 0;
+          return [
+            {
+              label: '生涯总时长',
+              badge: ov.spanYearsText || '生涯累计',
+              badgeDir: 'flat',
+              val: tDur.val,
+              unit: tDur.unit,
+              sub: `累计 ${(kpi.totalMinutes || 0).toLocaleString()} 分钟`
+            },
+            {
+              label: '活跃日均时长',
+              badge: '真实强度',
+              badgeDir: 'flat',
+              val: aDur.val,
+              unit: `${aDur.unit} / 活跃日`,
+              sub: peakDayMins > 0 ? `单日峰值 ${fmtDur(peakDayMins)}` : `自然日均 ${fmtDur(kpi.calendarDailyAvgMinutes)}`
+            },
+            {
+              label: '累计活跃与连推',
+              badge: `连续 ${kpi.longestStreakDays || 0} 天`,
+              badgeDir: 'flat',
+              val: String(kpi.activeDays || 0),
+              unit: '天活跃',
+              sub: kpi.longestStreakDays > 0 ? `最长区间：${kpi.streakRangeText}` : '暂无连续记录'
+            },
+            {
+              label: '全库游玩统计',
+              badge: `玩过 ${completedAll} 部`,
+              badgeDir: completedAll > 0 ? 'up' : 'flat',
+              val: String(playedAll),
+              unit: '部作品',
+              sub: `全库 ${totalLib} 部 · 玩过占比 ${compRate}%`
+            }
+          ];
+        })()
+      : [
+          {
+            label: '总游玩时长',
+            badge: kpi.deltaText || '持平',
+            badgeDir: kpi.deltaDirection || 'flat',
+            val: tDur.val,
+            unit: tDur.unit,
+            sub: `${(kpi.totalMinutes || 0).toLocaleString()} 分钟 · ${prevLbl} ${fmtDur(kpi.prevTotalMinutes)}`
+          },
+          {
+            label: '活跃日均时长',
+            badge: '真实强度',
+            badgeDir: 'flat',
+            val: aDur.val,
+            unit: `${aDur.unit} / 活跃日`,
+            sub: `自然日均 ${fmtDur(kpi.calendarDailyAvgMinutes)}（按 ${kpi.elapsedCalendarDays || 0} 天）`
+          },
+          {
+            label: '活跃与连续打卡',
+            badge: `连续 ${kpi.longestStreakDays || 0} 天`,
+            badgeDir: 'flat',
+            val: String(kpi.activeDays || 0),
+            unit: '天活跃',
+            sub: kpi.longestStreakDays > 0 ? `连续区间：${normalizeStreakRangeText(kpi.streakRangeText, false)}` : '暂无连续记录'
+          },
+          {
+            label: '游玩作品统计',
+            badge: `玩过 ${kpi.completedInPeriodCount || 0} 部`,
+            badgeDir: kpi.completedInPeriodCount > 0 ? 'up' : 'flat',
+            val: String(kpi.playedGamesCount || 0),
+            unit: '部作品',
+            sub: `本期新入库 ${kpi.newAddedCount || 0} 部作品`
+          }
+        ];
 
     items.forEach((item, i) => {
       const kx = x + i * (kpiW + gap);
@@ -804,14 +1083,15 @@
       ctx.fillText(ellipsize(ctx, p.val, pW - 18), px + 10, y + 79);
     });
 
-    // 7-Day Stacked Plot with Left Y-Axis Gutter
+    // 7-Day Primary-Blue Rhythm Plot with Left Y-Axis Gutter & Low-Profile Empty Troughs
     const axisGutter = 42;
     const plotX = x + 20 + axisGutter;
     const plotW = w - 40 - axisGutter;
-    const plotTop = y + 118;
-    const baseY = y + h - 82;
+    const plotTop = y + 116;
+    const baseY = y + h - 62;
     const plotH = Math.max(100, baseY - plotTop);
-    const maxMins = Math.max(60, ...days.map(d => d.totalMinutes || 0));
+    const rawPeak = Math.max(0, ...days.map(d => d.totalMinutes || 0));
+    const axis = computeNiceAxisScale(rawPeak);
 
     drawDashedHLine(ctx, plotX, plotX + plotW, plotTop, tk.guideLine);
     drawDashedHLine(ctx, plotX, plotX + plotW, plotTop + plotH / 2, tk.guideLine);
@@ -820,8 +1100,8 @@
     ctx.font = `500 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
     ctx.textAlign = 'right';
-    ctx.fillText(fmtCompact(maxMins), plotX - 6, plotTop + 3);
-    ctx.fillText(fmtCompact(Math.round(maxMins / 2)), plotX - 6, plotTop + plotH / 2 + 3);
+    ctx.fillText(axis.maxLabel, plotX - 6, plotTop + 3);
+    ctx.fillText(axis.midLabel, plotX - 6, plotTop + plotH / 2 + 3);
     ctx.textAlign = 'left';
 
     const slotW = plotW / Math.max(1, days.length);
@@ -830,30 +1110,37 @@
     days.forEach((d, idx) => {
       const cx = plotX + idx * slotW + slotW / 2;
       const bx = cx - barW / 2;
+      const isPeak = rawPeak > 0 && d.totalMinutes === rawPeak;
 
       if (d.totalMinutes > 0 && !d.isFuture) {
-        const totalBarH = Math.max(6, (d.totalMinutes / maxMins) * plotH);
-        let curBottom = baseY;
-        d.breakdown.forEach((seg, sIdx) => {
-          const segH = (seg.minutes / d.totalMinutes) * totalBarH;
-          curBottom -= segH;
-          const isTop = sIdx === d.breakdown.length - 1;
-          roundRectPath(ctx, bx, curBottom, barW, Math.max(2, segH - 0.8), isTop ? [6, 6, 2, 2] : 2);
-          ctx.fillStyle = tk.palette[seg.colorIndex] || tk.palette[5];
-          ctx.fill();
-        });
+        const totalBarH = Math.max(7, (d.totalMinutes / axis.maxMins) * plotH);
+        const by = baseY - totalBarH;
+        roundRectPath(ctx, bx, by, barW, totalBarH, [7, 7, 3, 3]);
+        ctx.fillStyle = tk.accent;
+        ctx.globalAlpha = isPeak ? 1 : 0.48;
+        ctx.fill();
+        ctx.globalAlpha = 1;
 
-        ctx.font = `650 10.5px ${FONT_SANS}`;
-        ctx.fillStyle = d.totalMinutes === maxMins ? tk.accent : tk.textSecondary;
+        ctx.font = `${isPeak ? '700' : '600'} 10.5px ${FONT_SANS}`;
+        ctx.fillStyle = (isPeak || d.isToday) ? tk.accent : tk.textSecondary;
         ctx.textAlign = 'center';
-        ctx.fillText(fmtCompact(d.totalMinutes), cx, baseY - totalBarH - 6);
+        ctx.fillText(fmtCompact(d.totalMinutes), cx, by - 6);
         ctx.textAlign = 'left';
       } else if (!d.isFuture) {
-        roundRectPath(ctx, cx - barW * 0.4, baseY - 3, barW * 0.8, 3, 2);
-        ctx.fillStyle = tk.track;
+        roundRectPath(ctx, bx, baseY - 14, barW, 14, [6, 6, 3, 3]);
+        ctx.fillStyle = tk.emptyTroughFill;
         ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = tk.emptyTroughBorder;
+        ctx.stroke();
       } else {
-        drawDashedHLine(ctx, cx - barW * 0.36, cx + barW * 0.36, baseY - 1, tk.border);
+        ctx.save();
+        roundRectPath(ctx, bx, baseY - 10, barW, 10, [5, 5, 3, 3]);
+        ctx.strokeStyle = tk.border;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3.5, 3]);
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.font = `${d.isToday ? '700' : '500'} 11px ${FONT_SANS}`;
@@ -863,9 +1150,7 @@
       ctx.textAlign = 'left';
     });
 
-    // Complete Legend + Rhythm Footer Strip
-    drawChartLegendRow(ctx, view.games, x + 20, x + w - 20, y + h - 42, tk);
-
+    // Rhythm Footer Strip
     drawSubtleTile(ctx, x + 20, y + h - 32, w - 40, 22, tk, 7);
     drawDot(ctx, x + 30, y + h - 21, 3, tk.accent);
     ctx.font = `400 10.5px ${FONT_SANS}`;
@@ -873,18 +1158,78 @@
     ctx.fillText(ellipsize(ctx, view.rhythmComment || '', w - 64), x + 38, y + h - 17);
   }
 
+  function buildMonthFootprintSummary(view) {
+    const pastDays = (view.days || []).filter(d => !d.isFuture && (d.totalMinutes || 0) > 0);
+    const kpi = view.kpi || {};
+    if (pastDays.length === 0) return '本月暂无游玩记录';
+    const peakDay = pastDays.reduce((best, cur) => ((cur.totalMinutes || 0) > (best.totalMinutes || 0) ? cur : best), pastDays[0]);
+    const wNames = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const wName = wNames[peakDay.weekdayIndex] || '';
+    const dateShort = peakDay.date ? peakDay.date.slice(5).replace('-', '.') : `${peakDay.dayOfMonth} 日`;
+    return `单日峰值 ${dateShort} ${wName}（${fmtDur(peakDay.totalMinutes)}）· 本月活跃 ${kpi.activeDays || pastDays.length} / ${kpi.elapsedCalendarDays || (view.days || []).length} 天`;
+  }
+
+  function drawMonthFootprintFooter(ctx, startX, baselineY, availW, view, showBlueScale, tk) {
+    const summary = buildMonthFootprintSummary(view);
+    let rightReserved = 0;
+
+    if (showBlueScale) {
+      const cs = tk.calTheme;
+      const boxS = 10;
+      const boxGap = 4;
+      const scaleW = 5 * boxS + 4 * boxGap;
+      ctx.font = `500 10px ${FONT_SANS}`;
+      const lessW = ctx.measureText('少').width;
+      const moreW = ctx.measureText('多').width;
+      const totalRightW = lessW + 6 + scaleW + 6 + moreW;
+      const rx = startX + availW - totalRightW;
+
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText('少', rx, baselineY);
+      const bx0 = rx + lessW + 6;
+      for (let lv = 0; lv < 5; lv++) {
+        const bx = bx0 + lv * (boxS + boxGap);
+        roundRectPath(ctx, bx, baselineY - 8.5, boxS, boxS, 2.5);
+        ctx.fillStyle = cs.fills[lv];
+        ctx.fill();
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = cs.borders[lv];
+        ctx.stroke();
+      }
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText('多', bx0 + scaleW + 6, baselineY);
+      rightReserved = totalRightW + 18;
+    } else {
+      const kpi = view.kpi || {};
+      const rightHint = (kpi.activeDailyAvgMinutes || 0) > 0
+        ? `活跃日均 ${fmtDur(kpi.activeDailyAvgMinutes)} · 高亮柱标注单日峰值`
+        : '高亮柱标注单日峰值';
+      ctx.font = `500 10.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      ctx.textAlign = 'right';
+      ctx.fillText(rightHint, startX + availW, baselineY);
+      ctx.textAlign = 'left';
+      rightReserved = ctx.measureText(rightHint).width + 18;
+    }
+
+    drawDot(ctx, startX + 3.5, baselineY - 3.5, 3, tk.accent);
+    ctx.font = `500 11px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textSecondary;
+    ctx.fillText(ellipsize(ctx, summary, Math.max(120, availW - rightReserved - 14)), startX + 13, baselineY);
+  }
+
   function drawPeriodStackedBarsCard(ctx, x, y, w, h, view, tk) {
     drawBentoCard(ctx, x, y, w, h, tk, 18);
 
     ctx.font = `650 14.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText('当月每日游玩足迹', x + 22, y + 28);
+    ctx.fillText('当月每日足迹 · 每日柱状图', x + 22, y + 28);
 
     const days = view.days || [];
     ctx.font = `400 11.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
     ctx.textAlign = 'right';
-    ctx.fillText(`全月 ${days.length} 天游玩密度与主力作品构成`, x + w - 22, y + 28);
+    ctx.fillText(`全月 ${days.length} 天每日投入走势与节奏分布`, x + w - 22, y + 28);
     ctx.textAlign = 'left';
 
     if (days.length === 0) return;
@@ -895,7 +1240,8 @@
     const plotTop = y + 52;
     const plotH = h - 104;
     const baseY = plotTop + plotH;
-    const maxMins = Math.max(60, ...days.map(d => d.totalMinutes || 0));
+    const rawPeak = Math.max(0, ...days.filter(d => !d.isFuture).map(d => d.totalMinutes || 0));
+    const axis = computeNiceAxisScale(rawPeak);
 
     drawDashedHLine(ctx, plotX, plotX + plotW, plotTop, tk.guideLine);
     drawDashedHLine(ctx, plotX, plotX + plotW, plotTop + plotH / 2, tk.guideLine);
@@ -904,8 +1250,8 @@
     ctx.font = `500 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
     ctx.textAlign = 'right';
-    ctx.fillText(fmtCompact(maxMins), plotX - 6, plotTop + 3);
-    ctx.fillText(fmtCompact(Math.round(maxMins / 2)), plotX - 6, plotTop + plotH / 2 + 3);
+    ctx.fillText(axis.maxLabel, plotX - 6, plotTop + 3);
+    ctx.fillText(axis.midLabel, plotX - 6, plotTop + plotH / 2 + 3);
     ctx.textAlign = 'left';
 
     const slotW = plotW / days.length;
@@ -916,20 +1262,34 @@
       const bx = cx - barW / 2;
 
       if (d.totalMinutes > 0 && !d.isFuture) {
-        const totalBarH = Math.max(6, (d.totalMinutes / maxMins) * plotH);
-        let curBottom = baseY;
-        d.breakdown.forEach((seg, sIdx) => {
-          const segH = (seg.minutes / d.totalMinutes) * totalBarH;
-          curBottom -= segH;
-          const isTop = sIdx === d.breakdown.length - 1;
-          roundRectPath(ctx, bx, curBottom, barW, Math.max(2, segH - 0.8), isTop ? [4.5, 4.5, 1.5, 1.5] : 1.5);
-          ctx.fillStyle = tk.palette[seg.colorIndex] || tk.palette[5];
-          ctx.fill();
-        });
+        const isPeak = rawPeak > 0 && d.totalMinutes === rawPeak;
+        const totalBarH = Math.max(6, (d.totalMinutes / axis.maxMins) * plotH);
+        ctx.save();
+        if (isPeak) {
+          ctx.shadowColor = tk.peakBarShadow;
+          ctx.shadowBlur = 12;
+          ctx.shadowOffsetY = 3;
+        }
+        ctx.globalAlpha = isPeak ? 1 : 0.48;
+        roundRectPath(ctx, bx, baseY - totalBarH, barW, totalBarH, [4.5, 4.5, 2, 2]);
+        ctx.fillStyle = tk.accent;
+        ctx.fill();
+        ctx.restore();
       } else if (!d.isFuture) {
         roundRectPath(ctx, cx - barW * 0.4, baseY - 3, barW * 0.8, 3, 2);
         ctx.fillStyle = tk.track;
         ctx.fill();
+      } else {
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        ctx.strokeStyle = tk.border;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([2.5, 2.5]);
+        ctx.beginPath();
+        ctx.moveTo(cx - barW * 0.38, baseY - 1.5);
+        ctx.lineTo(cx + barW * 0.38, baseY - 1.5);
+        ctx.stroke();
+        ctx.restore();
       }
 
       const showLbl = d.dayOfMonth === 1 || d.dayOfMonth % 3 === 0 || idx === days.length - 1 || d.isToday;
@@ -942,7 +1302,7 @@
       }
     });
 
-    drawChartLegendRow(ctx, view.games, x + 22, x + w - 22, y + h - 15, tk);
+    drawMonthFootprintFooter(ctx, x + 22, y + h - 15, w - 44, view, false, tk);
   }
 
   function drawPeriodMonthCalendarCard(ctx, x, y, w, h, view, tk) {
@@ -952,13 +1312,13 @@
 
     ctx.font = `650 14.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText('当月每日游玩足迹 · 月历热力图', x + 22, y + 28);
+    ctx.fillText('当月每日足迹 · 月历热力图', x + 22, y + 28);
 
     const days = view.days || [];
     ctx.font = `400 11.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
     ctx.textAlign = 'right';
-    ctx.fillText(`全月 ${days.length} 天游玩密度与主力作品构成`, x + w - 22, y + 28);
+    ctx.fillText(`全月 ${days.length} 天每日投入走势与节奏分布`, x + w - 22, y + 28);
     ctx.textAlign = 'left';
 
     if (days.length === 0) return;
@@ -987,7 +1347,6 @@
     const gridH = Math.max(100, gridBottom - gridTop);
     const cellH = (gridH - rowGap * (numRows - 1)) / numRows;
 
-    const top5Ids = new Set((view.games || []).slice(0, 5).map(g => g.id));
     const hrsWeights = [500, 560, 600, 660, 700];
     const hrsAlphas = [0.6, 0.84, 0.90, 0.96, 1.0];
 
@@ -1000,17 +1359,6 @@
 
       const isActive = !d.isFuture && d.totalMinutes > 0;
       const lvl = d.isFuture ? 0 : Math.max(0, Math.min(4, d.level || 0));
-
-      const grouped = [];
-      if (isActive) {
-        let otherMins = 0;
-        (d.breakdown || []).forEach(sl => {
-          if (!sl || sl.minutes <= 0) return;
-          if (top5Ids.has(sl.id)) grouped.push({ minutes: sl.minutes, colorIndex: sl.colorIndex });
-          else otherMins += sl.minutes;
-        });
-        if (otherMins > 0) grouped.push({ minutes: otherMins, colorIndex: 5 });
-      }
 
       if (d.isFuture) {
         ctx.save();
@@ -1029,270 +1377,264 @@
         ctx.stroke();
       }
 
-      // Left 2.8px primary game accent bar
-      if (isActive && grouped.length > 0) {
-        const leadColor = tk.palette[grouped[0].colorIndex] || tk.palette[5];
-        roundRectPath(ctx, cx + 1, cy + 3.5, 2.8, Math.max(6, cellH - 7), [0, 2, 2, 0]);
-        ctx.fillStyle = leadColor;
-        ctx.fill();
-      }
-
       const midY = cy + cellH / 2;
 
       // Left: Day number (+ subtle accent dot for Today)
       ctx.textBaseline = 'middle';
       ctx.font = `${d.isToday ? '750' : (isActive ? '650' : '560')} 11px ${FONT_SANS}`;
-      ctx.fillStyle = d.isToday ? tk.accent : (d.isFuture ? cs.futureText : cs.texts[lvl]);
+      const todayNumColor = lvl >= 3 ? cs.todayHighNum : tk.accent;
+      const todayDotColor = lvl >= 3 ? cs.todayHighDot : tk.accent;
+      ctx.fillStyle = d.isToday ? todayNumColor : (d.isFuture ? cs.futureText : cs.texts[lvl]);
       ctx.fillText(String(d.dayOfMonth), cx + 9.5, midY + 0.5);
       if (d.isToday) {
         const numW = ctx.measureText(String(d.dayOfMonth)).width;
-        drawDot(ctx, cx + 9.5 + numW + 5, midY, 2.3, tk.accent);
+        drawDot(ctx, cx + 9.5 + numW + 8, midY, 2.3, todayDotColor);
       }
 
-      // Right: Compact hours + ringed micro-capsule with colored game dots
+      // Right: Clean compact hours only (Pure monochrome primary-blue heatmap)
       if (isActive) {
         const hrsText = fmtCompact(d.totalMinutes);
         ctx.font = `${hrsWeights[lvl]} 10.5px ${FONT_SANS}`;
         ctx.fillStyle = cs.texts[lvl];
         ctx.globalAlpha = hrsAlphas[lvl];
         ctx.textAlign = 'right';
-        ctx.fillText(hrsText, cx + cellW - 8, midY + 0.5);
-        const hrsW = ctx.measureText(hrsText).width;
+        ctx.fillText(hrsText, cx + cellW - 9, midY + 0.5);
         ctx.textAlign = 'left';
         ctx.globalAlpha = 1;
-
-        const slices = grouped.slice(0, 3);
-        if (slices.length > 0) {
-          const dotR = 2.4;
-          const dotStep = 7;
-          const pillW = slices.length * dotStep + 5;
-          const pillH = 11;
-          const pillX = cx + cellW - 8 - hrsW - 5 - pillW;
-          if (pillX > cx + 28) {
-            roundRectPath(ctx, pillX, midY - pillH / 2, pillW, pillH, 999);
-            ctx.fillStyle = cs.pipBg;
-            ctx.fill();
-            ctx.lineWidth = 0.8;
-            ctx.strokeStyle = cs.pipBorder;
-            ctx.stroke();
-
-            slices.forEach((sl, sIdx) => {
-              const dc = tk.palette[sl.colorIndex] || tk.palette[5];
-              drawDot(ctx, pillX + 5 + sIdx * dotStep, midY, dotR, dc);
-            });
-          }
-        }
       }
       ctx.textBaseline = 'alphabetic';
     });
 
-    // Bottom Unified Footer: Full-width Game Legend (No redundant scale)
+    // Bottom Unified Footer: Peak/Rhythm Summary + Subtle Monochrome Blue Scale
     const footY = y + h - 14;
-    drawChartLegendRow(ctx, view.games, x + padX, x + w - padX, footY, tk);
+    drawMonthFootprintFooter(ctx, x + padX, footY, w - padX * 2, view, true, tk);
   }
 
   /**
    * Unified Hero + Single-Column Integrated Ranking Card (used in Weekly Right Col).
    */
-  function drawUnifiedRankingSideCard(ctx, x, y, w, h, cardTitle, heroKicker, view, hero, heroImg, runners, runnerImgs, glowRgb, tk) {
+  function drawUnifiedRankingSideCard(ctx, x, y, w, h, cardTitle, heroKicker, view, hero, heroImg, runners, runnerImgs, hiddenCount, glowRgb, tk) {
     drawBentoCard(ctx, x, y, w, h, tk, 18);
-
-    ctx.save();
-    roundRectPath(ctx, x, y, w, h, 18);
-    ctx.clip();
-    const grad = ctx.createRadialGradient(x + 90, y + 90, 10, x + 90, y + 90, 260);
-    grad.addColorStop(0, `rgba(${glowRgb[0]}, ${glowRgb[1]}, ${glowRgb[2]}, ${tk.glowAlpha})`);
-    grad.addColorStop(1, `rgba(${glowRgb[0]}, ${glowRgb[1]}, ${glowRgb[2]}, 0)`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, y, w, 240);
-    ctx.restore();
 
     const padX = 18;
     ctx.font = `650 14.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
     ctx.fillText(cardTitle, x + padX, y + 28);
 
-    const countTag = `共 ${(view.games || []).length} 部`;
+    const totalGamesCount = (view.games || []).length;
+    const countTag = `本周共 ${totalGamesCount} 部`;
     ctx.font = `600 10.5px ${FONT_SANS}`;
     const ctw = ctx.measureText(countTag).width + 17;
     drawPill(ctx, countTag, x + w - padX - ctw, y + 13, tk.textSecondary, tk.track, 10.5, 19);
 
     if (!hero) return;
 
-    // 1. Featured #01 Hero Box
+    // 1. Featured 01 Collector Card (Full-Height Prominent Cover + Compact Right Stack)
     const heroBoxY = y + 46;
-    const heroBoxH = 168;
+    const heroBoxH = 200;
     const innerW = w - padX * 2;
-    drawSubtleTile(ctx, x + padX, heroBoxY, innerW, heroBoxH, tk, 13);
+    drawCollectorCardBg(ctx, x + padX, heroBoxY, innerW, heroBoxH, 14, glowRgb, tk);
 
-    const cw = 102;
-    const ch = 144;
-    drawCoverImage(ctx, heroImg, hero.title, x + padX + 12, heroBoxY + 12, cw, ch, 9, tk);
+    const cPadX = 14;
+    const cX = x + padX + cPadX;
+    const cInnerW = innerW - cPadX * 2;
+    const cw = 118;
+    const ch = 170;
+    const covY = heroBoxY + 15;
+    drawCoverImage(ctx, heroImg, hero.title, cX, covY, cw, ch, 9, tk);
 
-    const mx = x + padX + 128;
-    const mw = innerW - 142;
-    drawPill(ctx, heroKicker, mx, heroBoxY + 12, tk.gold, tk.goldSoft, 10, 19);
+    const mx = cX + cw + 14;
+    const mw = cInnerW - cw - 14;
+    const kPillW = drawPill(ctx, heroKicker, mx, covY + 1, tk.gold, tk.goldSoft, 10, 19);
+    if (hero.ratingValue && hero.ratingValue > 0) {
+      const rVal = Number(hero.ratingValue).toFixed(hero.ratingIsPersonal && Number.isInteger(hero.ratingValue) ? 0 : 1);
+      ctx.font = `650 11px ${FONT_SANS}`;
+      ctx.fillStyle = tk.gold;
+      ctx.fillText(`★ ${rVal}`, mx + kPillW + 9, covY + 14);
+    }
 
-    ctx.font = `700 16.5px ${FONT_SANS}`;
+    ctx.font = `730 15.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
     const titleLines = wrapLines(ctx, hero.title, mw, 2);
     titleLines.forEach((ln, idx) => {
-      ctx.fillText(ln, mx, heroBoxY + 50 + idx * 20);
+      ctx.fillText(ln, mx, covY + 39 + idx * 19);
     });
 
-    const metaY = heroBoxY + 50 + titleLines.length * 20;
+    const metaY = covY + 39 + titleLines.length * 19 + 4;
     ctx.font = `400 11px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
-    ctx.fillText(ellipsize(ctx, `${hero.developer} · 活跃 ${hero.activeDays} 天`, mw), mx, metaY);
+    ctx.fillText(ellipsize(ctx, `${hero.developer} · 本周陪伴 ${hero.activeDays} 天`, mw), mx, metaY);
 
-    let px = mx;
-    px += drawStatusBadgePill(ctx, hero, px, metaY + 8, tk) + 6;
-    if (hero.ratingValue && hero.ratingValue > 0) {
-      const rType = hero.ratingIsPersonal ? '个人' : '综合';
-      drawPill(ctx, `★ ${Number(hero.ratingValue).toFixed(1)} ${rType}`, px, metaY + 8, tk.gold, tk.goldSoft, 10, 18);
+    const stW = drawQuietStatusInline(ctx, hero, false, mx, metaY + 18, tk);
+    if (hero.activeDays > 0) {
+      const avgStr = `日均 ${fmtDur(Math.round(hero.minutes / hero.activeDays))}`;
+      ctx.font = `400 10.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      if (mx + stW + 9 + ctx.measureText(avgStr).width <= mx + mw + 2) {
+        ctx.fillText(avgStr, mx + stW + 9, metaY + 18);
+      }
     }
 
-    // Bottom share bar inside #01 Hero Box
-    const shareY = heroBoxY + heroBoxH - 22;
-    ctx.font = `700 17px ${FONT_SANS}`;
-    ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(fmtDur(hero.minutes), mx, shareY);
+    // Bottom of Right Column (flush with cover bottom): Divider + Hours + Generous Gap + True-Share Gold Ruler
+    const covBotY = covY + ch;
+    const footDivY = covBotY - 54;
+    drawSolidHLine(ctx, mx, mx + mw, footDivY, tk.border);
 
-    ctx.font = `500 11px ${FONT_SANS}`;
+    const footNumY = covBotY - 18;
+    const hDur = fmtBigDur(hero.minutes);
+    ctx.font = `760 23px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textPrimary;
+    ctx.fillText(hDur.val, mx, footNumY);
+    const valW = ctx.measureText(hDur.val).width;
+
+    ctx.font = `550 11px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textMuted;
+    ctx.fillText(hDur.unit, mx + valW + 4, footNumY - 1);
+
+    ctx.font = `500 10.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
     ctx.textAlign = 'right';
-    ctx.fillText(`占本期 ${fmtPct(hero.shareRatio)}`, x + padX + innerW - 14, shareY);
+    ctx.fillText(`占本周 ${fmtPct(hero.shareRatio)}`, mx + mw, footNumY - 1);
     ctx.textAlign = 'left';
 
-    roundRectPath(ctx, mx, heroBoxY + heroBoxH - 12, mw, 5.5, 99);
-    ctx.fillStyle = tk.track;
-    ctx.fill();
+    drawGoldRuler(ctx, mx, covBotY - 3, mw, hero.shareRatio || 0, tk);
 
-    const heroRatio = Math.max(0, Math.min(1, hero.shareRatio || 0));
-    if (heroRatio > 0) {
-      roundRectPath(ctx, mx, heroBoxY + heroBoxH - 12, Math.max(5, mw * heroRatio), 5.5, 99);
-      ctx.fillStyle = tk.palette[0];
-      ctx.fill();
-    }
-
-    // 2. Runner-up Single-Column Integrated Rows (#02..#07) OR Solo Immersion Summary
-    let curY = heroBoxY + heroBoxH + 14;
+    // 2. Inline Companion Directory (02..06 when <=6 total, or 02..05 + compact summary footer when >6) OR Solo Card
+    const curY = heroBoxY + heroBoxH + 14;
     if (runners && runners.length > 0) {
-      runners.forEach((g, idx) => {
-        const barColor = tk.palette[g.colorIndex] || tk.palette[0];
-        drawSingleIntegratedGameTile(ctx, x + padX, curY, innerW, 66, g, runnerImgs[idx], barColor, tk);
-        curY += 66 + 8;
-      });
+      drawSolidHLine(ctx, x + padX, x + w - padX, curY - 4, tk.border);
+      ctx.font = `600 11px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textSecondary;
+      ctx.fillText('本周同游作品', x + padX, curY + 10);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText(`其余 ${Math.max(0, totalGamesCount - 1)} 部`, x + w - padX, curY + 10);
+      ctx.textAlign = 'left';
+      drawMinimalistDirectoryRows(ctx, x + padX, curY + 14, innerW, runners, runnerImgs, false, tk, true);
+
+      if (hiddenCount > 0) {
+        const hintY = curY + 14 + runners.length * 56 + 6;
+        ctx.save();
+        roundRectPath(ctx, x + padX, hintY, innerW, 26, 8);
+        ctx.strokeStyle = tk.border;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.restore();
+        ctx.font = `550 11px ${FONT_SANS}`;
+        ctx.fillStyle = tk.textMuted;
+        ctx.textAlign = 'center';
+        ctx.fillText(`其余 ${hiddenCount} 部同游作品（本周共 ${totalGamesCount} 部）`, x + padX + innerW / 2, hintY + 17);
+        ctx.textAlign = 'left';
+      }
     } else {
-      drawSubtleTile(ctx, x + padX, curY, innerW, 56, tk, 11);
+      drawSubtleTile(ctx, x + padX, curY, innerW, 58, tk, 11);
+      drawDot(ctx, x + padX + 14, curY + 19, 3, tk.accent);
       ctx.font = `650 12.5px ${FONT_SANS}`;
       ctx.fillStyle = tk.textPrimary;
-      ctx.fillText('100% 专一沉浸周期', x + padX + 14, curY + 23);
-      ctx.font = `400 11px ${FONT_SANS}`;
-      ctx.fillStyle = tk.textMuted;
-      ctx.fillText(`单作活跃日均 ${fmtDur(Math.round(hero.minutes / Math.max(1, hero.activeDays)))} · 独享本期全部推作时光`, x + padX + 14, curY + 42);
+      ctx.fillText('100% 专一沉浸周期', x + padX + 23, curY + 23);
+      ctx.font = `400 11.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.soloSubText;
+      ctx.fillText(ellipsize(ctx, `单作活跃日均 ${fmtDur(Math.round(hero.minutes / Math.max(1, hero.activeDays)))} · 独享本周全部推作时光`, innerW - 28), x + padX + 14, curY + 44);
     }
   }
 
   /**
-   * Monthly Full-Width Editorial Hero Banner + 2-Column Integrated Ranking Card.
-   * Adapts tightly to any game count (1..7+ games) with zero empty black void.
+   * Monthly Full-Width Collector Hero Banner + Lightweight 2-Column Directory.
    */
   function drawMonthlyHeroAndRankingCard(ctx, x, y, w, h, view, hero, heroImg, runners, runnerImgs, glowRgb, tk) {
     drawBentoCard(ctx, x, y, w, h, tk, 18);
-
-    ctx.save();
-    roundRectPath(ctx, x, y, w, h, 18);
-    ctx.clip();
-    const grad = ctx.createRadialGradient(x + 120, y + 90, 10, x + 120, y + 90, 320);
-    grad.addColorStop(0, `rgba(${glowRgb[0]}, ${glowRgb[1]}, ${glowRgb[2]}, ${tk.glowAlpha})`);
-    grad.addColorStop(1, `rgba(${glowRgb[0]}, ${glowRgb[1]}, ${glowRgb[2]}, 0)`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, y, w, 240);
-    ctx.restore();
 
     const padX = 20;
     const innerW = w - padX * 2;
 
     ctx.font = `650 14.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText('本月主打与作品排行', x + padX, y + 28);
+    ctx.fillText('本月游玩排行', x + padX, y + 28);
 
-    const countTag = `共 ${(view.games || []).length} 部参演`;
+    const countTag = `本月共 ${(view.games || []).length} 部`;
     ctx.font = `600 10.5px ${FONT_SANS}`;
     const ctw = ctx.measureText(countTag).width + 17;
     drawPill(ctx, countTag, x + w - padX - ctw, y + 13, tk.textSecondary, tk.track, 10.5, 19);
 
     if (!hero) return;
 
-    // 1. Wide Editorial #01 Hero Banner (Left: Cover + Title + Share Bar | Right: 3 Focus Metric Tiles)
+    // 1. Wide Collector 01 Hero Banner (Full-Height Prominent Cover + Compact Right Stack)
     const heroBoxY = y + 46;
-    const heroBoxH = 168;
-    drawSubtleTile(ctx, x + padX, heroBoxY, innerW, heroBoxH, tk, 14);
+    const heroBoxH = 212;
+    drawCollectorCardBg(ctx, x + padX, heroBoxY, innerW, heroBoxH, 15, glowRgb, tk);
 
     const leftZoneW = Math.round(innerW * 0.59);
     const rightZoneX = x + padX + leftZoneW + 18;
     const rightZoneW = innerW - leftZoneW - 32;
 
-    drawCoverImage(ctx, heroImg, hero.title, x + padX + 14, heroBoxY + 12, 102, 144, 9, tk);
+    const cX = x + padX + 16;
+    const cInnerW = leftZoneW - 22;
+    const cw = 130;
+    const ch = 182;
+    const covY = heroBoxY + 15;
+    drawCoverImage(ctx, heroImg, hero.title, cX, covY, cw, ch, 10, tk);
 
-    const mx = x + padX + 130;
-    const mw = leftZoneW - 134;
-    drawPill(ctx, '#01 本月主打', mx, heroBoxY + 12, tk.gold, tk.goldSoft, 10, 19);
+    const mx = cX + cw + 16;
+    const mw = cInnerW - cw - 16;
+    const mPillW = drawPill(ctx, '01 本月最常玩', mx, covY + 2, tk.gold, tk.goldSoft, 10, 19);
+    if (hero.ratingValue && hero.ratingValue > 0) {
+      const rVal = Number(hero.ratingValue).toFixed(hero.ratingIsPersonal && Number.isInteger(hero.ratingValue) ? 0 : 1);
+      ctx.font = `650 11px ${FONT_SANS}`;
+      ctx.fillStyle = tk.gold;
+      ctx.fillText(`★ ${rVal}`, mx + mPillW + 10, covY + 15);
+    }
 
-    ctx.font = `700 17px ${FONT_SANS}`;
+    ctx.font = `740 17px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
     const titleLines = wrapLines(ctx, hero.title, mw, 2);
     titleLines.forEach((ln, idx) => {
-      ctx.fillText(ln, mx, heroBoxY + 50 + idx * 21);
+      ctx.fillText(ln, mx, covY + 42 + idx * 21);
     });
 
-    const metaY = heroBoxY + 50 + titleLines.length * 21;
+    const metaY = covY + 42 + titleLines.length * 21 + 5;
     ctx.font = `400 11.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
     ctx.fillText(ellipsize(ctx, `${hero.developer} · 本月活跃 ${hero.activeDays} 天`, mw), mx, metaY);
 
-    let px = mx;
-    px += drawStatusBadgePill(ctx, hero, px, metaY + 8, tk) + 6;
-    if (hero.ratingValue && hero.ratingValue > 0) {
-      const rType = hero.ratingIsPersonal ? '个人' : '综合';
-      drawPill(ctx, `★ ${Number(hero.ratingValue).toFixed(1)} ${rType}`, px, metaY + 8, tk.gold, tk.goldSoft, 10, 18);
-    }
+    drawQuietStatusInline(ctx, hero, false, mx, metaY + 19, tk);
 
-    const shareY = heroBoxY + heroBoxH - 22;
-    ctx.font = `700 18px ${FONT_SANS}`;
+    // Bottom of Right Column (flush with cover bottom): Divider + Hours + Share + True-Share Gold Ruler
+    const covBotY = covY + ch;
+    const footDivY = covBotY - 54;
+    drawSolidHLine(ctx, mx, mx + mw, footDivY, tk.border);
+
+    const footNumY = covBotY - 16;
+    const hDur = fmtBigDur(hero.minutes);
+    ctx.font = `770 26px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(fmtDur(hero.minutes), mx, shareY);
+    ctx.fillText(hDur.val, mx, footNumY);
+    const valW = ctx.measureText(hDur.val).width;
+
+    ctx.font = `550 12px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textMuted;
+    ctx.fillText(hDur.unit, mx + valW + 5, footNumY - 1);
 
     ctx.font = `500 11.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
     ctx.textAlign = 'right';
-    ctx.fillText(`占全月 ${fmtPct(hero.shareRatio)}`, mx + mw, shareY);
+    ctx.fillText(`占全月 ${fmtPct(hero.shareRatio)}`, mx + mw, footNumY - 1);
     ctx.textAlign = 'left';
 
-    roundRectPath(ctx, mx, heroBoxY + heroBoxH - 12, mw, 5.5, 99);
-    ctx.fillStyle = tk.track;
-    ctx.fill();
+    drawGoldRuler(ctx, mx, covBotY - 3, mw, hero.shareRatio || 0, tk);
 
-    const heroRatio = Math.max(0, Math.min(1, hero.shareRatio || 0));
-    if (heroRatio > 0) {
-      roundRectPath(ctx, mx, heroBoxY + heroBoxH - 12, Math.max(5, mw * heroRatio), 5.5, 99);
-      ctx.fillStyle = tk.palette[0];
-      ctx.fill();
-    }
-
-    // Vertical divider & 3 Focus Tiles on right side of #01 Banner
+    // Vertical divider & 3 Focus Tiles on right side of 01 Banner
     ctx.strokeStyle = tk.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x + padX + leftZoneW + 4, heroBoxY + 16);
-    ctx.lineTo(x + padX + leftZoneW + 4, heroBoxY + heroBoxH - 16);
+    ctx.moveTo(x + padX + leftZoneW + 4, heroBoxY + 18);
+    ctx.lineTo(x + padX + leftZoneW + 4, heroBoxY + heroBoxH - 18);
     ctx.stroke();
 
-    const fGap = 8;
+    const fGap = 9;
     const halfFW = (rightZoneW - fGap) / 2;
-    const topTileY = heroBoxY + 16;
-    const tileH = 64;
+    const tileH = 82;
+    const topTileY = heroBoxY + Math.round((heroBoxH - (tileH * 2 + fGap)) / 2);
 
     // Focus Tile 1: Active daily avg
     roundRectPath(ctx, rightZoneX, topTileY, halfFW, tileH, 10);
@@ -1302,13 +1644,13 @@
     ctx.stroke();
     ctx.font = `500 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
-    ctx.fillText('单作活跃日均', rightZoneX + 11, topTileY + 18);
-    ctx.font = `700 14px ${FONT_SANS}`;
+    ctx.fillText('单作活跃日均', rightZoneX + 12, topTileY + 22);
+    ctx.font = `700 15px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(fmtDur(Math.round(hero.minutes / Math.max(1, hero.activeDays))), rightZoneX + 11, topTileY + 39);
+    ctx.fillText(fmtDur(Math.round(hero.minutes / Math.max(1, hero.activeDays))), rightZoneX + 12, topTileY + 46);
     ctx.font = `400 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
-    ctx.fillText('主打作品日均强度', rightZoneX + 11, topTileY + 54);
+    ctx.fillText('活跃日投入强度', rightZoneX + 12, topTileY + 65);
 
     // Focus Tile 2: Active days coverage
     const f2X = rightZoneX + halfFW + fGap;
@@ -1321,13 +1663,13 @@
     ctx.stroke();
     ctx.font = `500 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
-    ctx.fillText('当月陪伴密度', f2X + 11, topTileY + 18);
-    ctx.font = `700 14px ${FONT_SANS}`;
+    ctx.fillText('当月陪伴密度', f2X + 12, topTileY + 22);
+    ctx.font = `700 15px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(`${hero.activeDays} / ${totalActiveDays} 天`, f2X + 11, topTileY + 39);
+    ctx.fillText(`${hero.activeDays} / ${totalActiveDays} 天`, f2X + 12, topTileY + 46);
     ctx.font = `400 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
-    ctx.fillText(`覆盖 ${covPct}% 活跃日`, f2X + 11, topTileY + 54);
+    ctx.fillText(`覆盖 ${covPct}% 活跃日`, f2X + 12, topTileY + 65);
 
     // Focus Tile 3: Lead Studio (span 2)
     const botTileY = topTileY + tileH + fGap;
@@ -1338,22 +1680,22 @@
     ctx.stroke();
     ctx.font = `500 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
-    ctx.fillText('主创制作会社', rightZoneX + 11, botTileY + 18);
-    ctx.font = `700 14px ${FONT_SANS}`;
+    ctx.fillText('主创制作会社', rightZoneX + 12, botTileY + 22);
+    ctx.font = `700 15px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(ellipsize(ctx, hero.developer || '未知会社', rightZoneW - 22), rightZoneX + 11, botTileY + 39);
+    ctx.fillText(ellipsize(ctx, hero.developer || '未知会社', rightZoneW - 24), rightZoneX + 12, botTileY + 46);
     ctx.font = `400 10px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
     const subLead = (view.games || []).length === 1
       ? '独享本月全部推作时光'
-      : `领衔本月 ${(view.games || []).length} 部涉猎作品`;
-    ctx.fillText(subLead, rightZoneX + 11, botTileY + 54);
+      : `领衔本月 ${(view.games || []).length} 部游玩作品`;
+    ctx.fillText(subLead, rightZoneX + 12, botTileY + 65);
 
-    // 2. 2-Column Runner-Up Ranking (#02..#07)
+    // 2. Lightweight 2-Column Runner-Up Directory (02..07)
     if (runners && runners.length > 0) {
       const divY = heroBoxY + heroBoxH + 14;
       drawSolidHLine(ctx, x + padX, x + w - padX, divY, tk.border);
-      drawCompactTwoColRows(ctx, x + padX, divY + 14, innerW, runners, runnerImgs, false, tk);
+      drawMinimalistDirectoryRows(ctx, x + padX, divY + 8, innerW, runners, runnerImgs, false, tk, false);
     }
   }
 
@@ -1400,9 +1742,7 @@
     } else {
       studios.forEach((s, idx) => {
         const sy = y + 63 + idx * 38;
-        const stColor = tk.entityPalette[idx % tk.entityPalette.length];
-
-        drawDot(ctx, x + padX + 4, sy + 7, 3.2, stColor);
+        const op = MONO_BLUE_STEPS[idx] ?? 0.34;
 
         const metaStr = `${fmtDur(s.minutes)} · 占 ${fmtPct(s.shareRatio)}`;
         ctx.font = `500 11px ${FONT_SANS}`;
@@ -1410,7 +1750,7 @@
 
         ctx.font = `650 12px ${FONT_SANS}`;
         ctx.fillStyle = tk.textPrimary;
-        ctx.fillText(ellipsize(ctx, `${idx + 1}. ${s.name} 《${s.representativeGame}》`, leftColW - metaW - 22), x + padX + 12, sy + 11);
+        ctx.fillText(ellipsize(ctx, `${idx + 1}. ${s.name} 《${s.representativeGame}》`, leftColW - metaW - 12), x + padX, sy + 11);
 
         ctx.font = `500 11px ${FONT_SANS}`;
         ctx.fillStyle = tk.textSecondary;
@@ -1425,8 +1765,10 @@
         const trueShare = Math.max(0, Math.min(1, s.shareRatio || 0));
         if (trueShare > 0) {
           roundRectPath(ctx, x + padX, sy + 19, Math.max(4, leftColW * trueShare), 4.5, 99);
-          ctx.fillStyle = stColor;
+          ctx.fillStyle = tk.accent;
+          ctx.globalAlpha = op;
           ctx.fill();
+          ctx.globalAlpha = 1;
         }
       });
     }
@@ -1446,10 +1788,9 @@
       let cy = y + 62;
       tags.forEach((t, idx) => {
         ctx.font = `600 11px ${FONT_SANS}`;
-        const hasDot = idx < 4;
-        const maxLabelW = Math.max(48, rightColW - (hasDot ? 32 : 24));
+        const maxLabelW = Math.max(48, rightColW - 22);
         const label = ellipsize(ctx, `#${t.name}  ${fmtCompact(t.minutes)}`, maxLabelW);
-        const tw = ctx.measureText(label).width + (hasDot ? 28 : 19);
+        const tw = ctx.measureText(label).width + 20;
         if (cx + tw > rightColX + rightColW) {
           cx = rightColX;
           cy += 30;
@@ -1459,17 +1800,11 @@
           roundRectPath(ctx, cx, cy, tw, 23, 999);
           ctx.fillStyle = isTop ? tk.accentSoft : tk.cardSubtle;
           ctx.fill();
-          if (!isTop) {
-            ctx.lineWidth = 1;
-            ctx.strokeStyle = tk.border;
-            ctx.stroke();
-          }
-          if (hasDot) {
-            const dotColor = tk.entityPalette[(idx + 2) % tk.entityPalette.length];
-            drawDot(ctx, cx + 11, cy + 11.5, 3, dotColor);
-          }
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = isTop ? tk.accentBorder : tk.border;
+          ctx.stroke();
           ctx.fillStyle = isTop ? tk.accent : tk.textPrimary;
-          ctx.fillText(label, cx + (hasDot ? 18 : 9.5), cy + 15.5);
+          ctx.fillText(label, cx + 10, cy + 15.5);
           cx += tw + 7;
         }
       });
@@ -1498,7 +1833,7 @@
 
     drawDot(ctx, textX + 3.5, ty + 18, 3.2, barColor);
 
-    const statusText = g.completedInPeriod ? '本期通关' : (g.playStatusLabel || '未标记');
+    const statusText = normalizeStatusLabel(g.playStatus, g.playStatusLabel);
     ctx.font = `600 10px ${FONT_SANS}`;
     const badgeW = ctx.measureText(statusText).width + 22;
     const fullTitleSpace = Math.max(40, (rightEdge - durW - 10) - (textX + 11));
@@ -1552,17 +1887,17 @@
     const rightX = x + padX + leftW + 22;
     const rightW = innerW - leftW - 22;
 
-    // Left Mini-Plot: W1..W5 Intra-month Weeks
+    // Left Mini-Plot: W1..W5 Intra-month Weeks (Generous top clearance so peak labels never touch subheaders)
     ctx.font = `600 11px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
-    ctx.fillText('月内按周推进', x + padX, y + 50);
-    drawMiniBaselineBars(ctx, x + padX, y + 68, leftW, 96, view.monthWeeks || [], false, tk);
+    ctx.fillText('月内按周推进', x + padX, y + 49);
+    drawMiniBaselineBars(ctx, x + padX, y + 78, leftW, 88, view.monthWeeks || [], false, tk);
 
     // Right Mini-Plot: Mon..Sun Weekday Distribution
     ctx.font = `600 11px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
-    ctx.fillText('周一至周日习惯分布', rightX, y + 50);
-    drawMiniBaselineBars(ctx, rightX, y + 68, rightW, 96, view.weekdays || [], true, tk);
+    ctx.fillText('周一至周日习惯分布', rightX, y + 49);
+    drawMiniBaselineBars(ctx, rightX, y + 78, rightW, 88, view.weekdays || [], true, tk);
 
     // Bottom Rhythm Insight Strip
     drawSubtleTile(ctx, x + padX, y + h - 36, innerW, 22, tk, 7);
@@ -1618,11 +1953,13 @@
   function drawMonthlyAppreciationCard(ctx, x, y, w, h, view, addedThumbs, tk) {
     drawBentoCard(ctx, x, y, w, h, tk, 18);
 
+    const isOverview = view.mode === 'overview';
+    const ov = view.overview || {};
     const padX = 18;
     const innerW = w - padX * 2;
     ctx.font = `650 14px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText('本月鉴赏概览', x + padX, y + 27);
+    ctx.fillText(isOverview ? '全库鉴赏概览' : '本月鉴赏概览', x + padX, y + 27);
 
     const app = view.appreciation || {};
     const dist = app.statusDistribution || [];
@@ -1648,7 +1985,7 @@
     // Status Legend Row
     let lx = x + padX;
     dist.forEach(s => {
-      const txt = `${s.label} ${s.count}`;
+      const txt = `${normalizeStatusLabel(s.status, s.label)} ${s.count}`;
       ctx.font = `500 10.5px ${FONT_SANS}`;
       const itemW = 12 + ctx.measureText(txt).width + 12;
       if (lx + itemW <= x + w - padX + 4) {
@@ -1668,8 +2005,8 @@
     drawSubtleTile(ctx, x + padX + tileW + 10, tileY, tileW, 56, tk, 10);
 
     const avgLbl = app.averageRating
-      ? (app.ratingIsPersonal ? `个人均分 (${app.ratedCount}部)` : `综合均分 (${app.ratedCount}部)`)
-      : '涉猎作品均分';
+      ? (app.ratingIsPersonal ? `个人均分 (${app.ratedCount} 部)` : `综合均分 (${app.ratedCount} 部)`)
+      : '游玩作品均分';
     const avgVal = app.averageRating ? `★ ${Number(app.averageRating).toFixed(1)}` : '暂无评分';
 
     ctx.font = `500 10.5px ${FONT_SANS}`;
@@ -1682,26 +2019,27 @@
     const rx = x + padX + tileW + 10;
     ctx.font = `500 10.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
-    ctx.fillText('完结 / 涉猎进度', rx + 11, tileY + 19);
+    ctx.fillText(isOverview ? '全库玩过 / 已玩' : '玩过 / 本月游玩', rx + 11, tileY + 19);
     ctx.font = `700 16.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText(ellipsize(ctx, `${(view.kpi && view.kpi.completedInPeriodCount) || 0} / ${(view.games || []).length} 部`, tileW - 22), rx + 11, tileY + 43);
+    const doneNum = isOverview ? (ov.completedGamesCount || 0) : ((view.kpi && view.kpi.completedInPeriodCount) || 0);
+    ctx.fillText(ellipsize(ctx, `${doneNum} / ${(view.games || []).length} 部`, tileW - 22), rx + 11, tileY + 43);
 
     // Newly Added Games Strip at Bottom
     const addY = tileY + 72;
     ctx.font = `600 11px ${FONT_SANS}`;
     ctx.fillStyle = tk.textSecondary;
-    ctx.fillText('本月新入库作品', x + padX, addY);
+    ctx.fillText(isOverview ? '最近入库作品' : '本月新入库作品', x + padX, addY);
     ctx.textAlign = 'right';
     ctx.fillStyle = tk.textMuted;
-    ctx.fillText(`${view.kpi.newAddedCount || 0} 部`, x + w - padX, addY);
+    ctx.fillText(isOverview ? `全库 ${ov.totalLibraryGames || 0} 部` : `${view.kpi.newAddedCount || 0} 部`, x + w - padX, addY);
     ctx.textAlign = 'left';
 
     const addedList = (app.newAddedGames || []).slice(0, 4);
     if (addedList.length === 0) {
       ctx.font = `400 11px ${FONT_SANS}`;
       ctx.fillStyle = tk.textMuted;
-      ctx.fillText('本月暂未登记新入库作品', x + padX, addY + 22);
+      ctx.fillText(isOverview ? '暂无入库日期记录' : '本月暂未登记新入库作品', x + padX, addY + 22);
     } else {
       let cx = x + padX;
       let cy = addY + 10;
@@ -1837,7 +2175,8 @@
     const plotTop = y + 60;
     const plotH = h - 92;
     const baseY = plotTop + plotH;
-    const maxM = Math.max(60, ...months.map(m => m.minutes || 0));
+    const rawMaxM = Math.max(60, ...months.map(m => m.minutes || 0));
+    const axis = computeNiceAxisScale(rawMaxM);
 
     drawDashedHLine(ctx, plotX, plotX + plotW, plotTop, tk.guideLine);
     drawDashedHLine(ctx, plotX, plotX + plotW, plotTop + plotH / 2, tk.guideLine);
@@ -1846,8 +2185,8 @@
     ctx.font = `500 9.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
     ctx.textAlign = 'right';
-    ctx.fillText(fmtCompact(maxM), plotX - 6, plotTop + 3);
-    ctx.fillText(fmtCompact(Math.round(maxM / 2)), plotX - 6, plotTop + plotH / 2 + 3);
+    ctx.fillText(axis.maxLabel, plotX - 6, plotTop + 3);
+    ctx.fillText(axis.midLabel, plotX - 6, plotTop + plotH / 2 + 3);
     ctx.textAlign = 'left';
 
     const slotW = plotW / 12;
@@ -1858,7 +2197,7 @@
       const bx = cx - barW / 2;
 
       if (m.minutes > 0) {
-        const barH = Math.max(6, (m.minutes / maxM) * plotH);
+        const barH = Math.max(6, (m.minutes / axis.maxMins) * plotH);
         const by = baseY - barH;
         roundRectPath(ctx, bx, by, barW, barH, [6, 6, 2, 2]);
         ctx.fillStyle = tk.accent;
@@ -1892,11 +2231,12 @@
     ctx.fillText('年度高光里程碑', x + 20, y + 27);
 
     const ms = view.milestones || {};
+    const compactPeakDay = formatCompactPeakDayDate(ms.peakDayDate, false);
     const tiles = [
       {
         kicker: '单日最高肝度',
         big: fmtDur(ms.peakDayMinutes),
-        sub: `${ms.peakDayDate || '—'} · 《${ms.peakDayTopGame || '—'}》`
+        sub: `${compactPeakDay} · 《${ms.peakDayTopGame || '—'}》`
       },
       {
         kicker: '最活跃月份',
@@ -1906,12 +2246,12 @@
       {
         kicker: '最长连续打卡',
         big: `${ms.longestStreakDays || 0} 天`,
-        sub: ms.longestStreakRange || '—'
+        sub: normalizeStreakRangeText(ms.longestStreakRange, false) || '—'
       },
       {
-        kicker: '全年通关成就',
-        big: `${ms.completedCount || 0} 部完结`,
-        sub: `涉猎 ${ms.playedCount || 0} 部 · 新入库 ${ms.newAddedCount || 0} 部`
+        kicker: '全年玩过记录',
+        big: `${ms.completedCount || 0} 部玩过`,
+        sub: `共游玩 ${ms.playedCount || 0} 部 · 新入库 ${ms.newAddedCount || 0} 部`
       }
     ];
 
@@ -1942,104 +2282,427 @@
     });
   }
 
-  function drawAnnualHonorHallCard(ctx, x, y, w, h, view, top4, top4Imgs, runners, runnerImgs, tk) {
+  function drawQuietStatusInline(ctx, g, isOverview, x, y, tk) {
+    const text = normalizeStatusLabel(g.playStatus, g.playStatusLabel);
+    const dotColor = tk.statusColors[g.playStatus] || tk.statusColors.none;
+    drawDot(ctx, x + 3, y - 3.5, 2.8, dotColor);
+    ctx.font = `500 10.5px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textSecondary;
+    ctx.fillText(text, x + 10, y);
+    return 10 + ctx.measureText(text).width;
+  }
+
+  function drawAnnualHonorHallCard(ctx, x, y, w, h, view, top4, top4Imgs, runners, runnerImgs, glowRgb, tk) {
     drawBentoCard(ctx, x, y, w, h, tk, 18);
 
+    const isOverview = view.mode === 'overview';
+    const isMonth = view.mode === 'month';
+    const sharePrefix = isOverview ? '占总时长' : (isMonth ? '占全月' : '占全年');
+    const cardTitle = isOverview
+      ? '生涯作品殿堂 & Top 排行'
+      : (isMonth ? '本月游玩排行' : '年度作品殿堂 & Top 排行');
+    const countBadge = isOverview
+      ? `累计共 ${(view.games || []).length} 部`
+      : (isMonth ? `本月共 ${(view.games || []).length} 部` : `年度共 ${(view.games || []).length} 部`);
+    const champKicker = isOverview
+      ? '01 生涯之最'
+      : (isMonth ? '01 本月最常玩' : '01 年度桂冠');
     const padX = 20;
+    const innerW = w - padX * 2;
+
     ctx.font = `650 14.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textPrimary;
-    ctx.fillText('年度作品海报墙 & Top 排行', x + padX, y + 29);
+    ctx.fillText(cardTitle, x + padX, y + 29);
 
-    const countBadge = `年度共 ${(view.games || []).length} 部`;
     ctx.font = `600 10.5px ${FONT_SANS}`;
     const cbw = ctx.measureText(countBadge).width + 17;
     drawPill(ctx, countBadge, x + w - padX - cbw, y + 14, tk.textSecondary, tk.track, 10.5, 20);
 
-    const pGap = 14;
-    const innerW = w - padX * 2;
-    const cols = Math.max(2, Math.min(4, top4.length));
-    const cardW = (innerW - pGap * (cols - 1)) / cols;
-    const posterH = 354;
-    const posterY = y + 50;
+    const champ = top4[0];
+    if (!champ) return;
 
-    top4.forEach((g, idx) => {
-      const cx = x + padX + idx * (cardW + pGap);
-      drawSubtleTile(ctx, cx, posterY, cardW, posterH, tk, 14);
+    const podium = top4.slice(1, 4);
+    const upperY = y + 50;
+    let cursorY = upperY;
 
-      if (idx === 0) {
-        roundRectPath(ctx, cx, posterY, cardW, posterH, 14);
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = tk.goldBorder || 'rgba(224, 177, 104, 0.38)';
-        ctx.stroke();
+    if (podium.length === 0) {
+      // Solo Champion: full-width collector spotlight banner (212px, prominent full-height cover)
+      const heroBoxH = 212;
+      drawCollectorCardBg(ctx, x + padX, upperY, innerW, heroBoxH, 15, glowRgb, tk);
+
+      const leftZoneW = Math.round(innerW * 0.6);
+      const rightZoneX = x + padX + leftZoneW + 18;
+      const rightZoneW = innerW - leftZoneW - 32;
+
+      const cw = 130;
+      const ch = 182;
+      const covY = upperY + 15;
+      drawCoverImage(ctx, top4Imgs[0], champ.title, x + padX + 16, covY, cw, ch, 10, tk);
+
+      const mx = x + padX + 16 + cw + 16;
+      const mw = leftZoneW - (16 + cw + 22);
+      const sPillW = drawPill(ctx, champKicker, mx, covY + 2, tk.gold, tk.goldSoft, 10, 19);
+      if (champ.ratingValue && champ.ratingValue > 0) {
+        const rVal = Number(champ.ratingValue).toFixed(champ.ratingIsPersonal && Number.isInteger(champ.ratingValue) ? 0 : 1);
+        ctx.font = `650 11px ${FONT_SANS}`;
+        ctx.fillStyle = tk.gold;
+        ctx.fillText(`★ ${rVal}`, mx + sPillW + 10, covY + 15);
       }
 
-      const cw = cardW - 20;
-      const ch = 216;
-      drawCoverImage(ctx, top4Imgs[idx], g.title, cx + 10, posterY + 10, cw, ch, 9, tk);
-
-      const rankTxt = idx === 0 ? '#01 年度桂冠' : `#0${g.rank}`;
-      drawPill(
-        ctx,
-        rankTxt,
-        cx + 17,
-        posterY + 17,
-        idx === 0 ? '#F3C87A' : '#F2F4F8',
-        'rgba(17, 18, 21, 0.82)',
-        10,
-        19
-      );
-
-      const infoY = posterY + ch + 27;
-      ctx.font = `680 13.5px ${FONT_SANS}`;
+      ctx.font = `740 17px ${FONT_SANS}`;
       ctx.fillStyle = tk.textPrimary;
-      ctx.fillText(ellipsize(ctx, g.title, cw), cx + 10, infoY);
+      const titleLines = wrapLines(ctx, champ.title, mw, 2);
+      titleLines.forEach((ln, idx) => {
+        ctx.fillText(ln, mx, covY + 42 + idx * 21);
+      });
 
-      ctx.font = `400 11px ${FONT_SANS}`;
+      const metaY = covY + 42 + titleLines.length * 21 + 5;
+      ctx.font = `400 11.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textSecondary;
+      const cDays = champ.activeDays > 0 ? ` · 活跃 ${champ.activeDays} 天` : ' · 历史累计';
+      ctx.fillText(ellipsize(ctx, `${champ.developer || '未知会社'}${cDays}`, mw), mx, metaY);
+
+      drawQuietStatusInline(ctx, champ, isOverview, mx, metaY + 19, tk);
+
+      const covBotY = covY + ch;
+      drawSolidHLine(ctx, mx, mx + mw, covBotY - 56, tk.border);
+
+      const shareY = covBotY - 18;
+      const cDur = fmtBigDur(champ.minutes);
+      ctx.font = `770 26px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.fillText(cDur.val, mx, shareY);
+      const valW = ctx.measureText(cDur.val).width;
+
+      ctx.font = `550 12px ${FONT_SANS}`;
       ctx.fillStyle = tk.textMuted;
-      const daysSuffix = ` · 活跃 ${g.activeDays} 天`;
-      const daysSuffixW = ctx.measureText(daysSuffix).width;
-      const devClean = ellipsize(ctx, g.developer || '未知会社', Math.max(40, cw - daysSuffixW));
-      ctx.fillText(devClean + daysSuffix, cx + 10, infoY + 18);
+      ctx.fillText(cDur.unit, mx + valW + 5, shareY - 1);
 
-      let pillX = cx + 10;
-      pillX += drawStatusBadgePill(ctx, g, pillX, infoY + 27, tk) + 6;
-      if (g.ratingValue && g.ratingValue > 0) {
-        const rType = g.ratingIsPersonal ? '个人' : '综合';
-        const rTxt = `★ ${Number(g.ratingValue).toFixed(1)} ${rType}`;
-        ctx.font = `600 10px ${FONT_SANS}`;
-        const rW = ctx.measureText(rTxt).width + 17;
-        if (pillX + rW <= cx + cardW - 8) {
-          drawPill(ctx, rTxt, pillX, infoY + 27, tk.gold, tk.goldSoft, 10, 18);
+      ctx.font = `500 11.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textSecondary;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${sharePrefix} ${fmtPct(champ.shareRatio)}`, mx + mw, shareY - 1);
+      ctx.textAlign = 'left';
+
+      drawGoldRuler(ctx, mx, covBotY - 3, mw, champ.shareRatio || 0, tk);
+
+      // Right solo summary metrics (frameless soft tiles)
+      const totalActive = Math.max(1, (view.kpi && view.kpi.activeDays) || 0);
+      const fGap = 9;
+      const halfFW = (rightZoneW - fGap) / 2;
+      const tileH = 82;
+      const topTileY = upperY + Math.round((heroBoxH - (tileH * 2 + fGap)) / 2);
+
+      roundRectPath(ctx, rightZoneX, topTileY, halfFW, tileH, 10);
+      ctx.fillStyle = tk.card;
+      ctx.fill();
+      ctx.font = `500 10px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText(champ.activeDays > 0 ? '单作活跃日均' : '累计投入时长', rightZoneX + 12, topTileY + 23);
+      ctx.font = `700 15.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.fillText(ellipsize(ctx, champ.activeDays > 0 ? fmtDur(Math.round(champ.minutes / champ.activeDays)) : fmtDur(champ.minutes), halfFW - 24), rightZoneX + 12, topTileY + 52);
+
+      const t2x = rightZoneX + halfFW + fGap;
+      roundRectPath(ctx, t2x, topTileY, halfFW, tileH, 10);
+      ctx.fillStyle = tk.card;
+      ctx.fill();
+      ctx.font = `500 10px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText('陪伴活跃密度', t2x + 12, topTileY + 23);
+      ctx.font = `700 15.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.fillText(ellipsize(ctx, champ.activeDays > 0 ? `${champ.activeDays} / ${totalActive} 天` : '100%', halfFW - 24), t2x + 12, topTileY + 52);
+
+      const botTileY = topTileY + tileH + fGap;
+      roundRectPath(ctx, rightZoneX, botTileY, rightZoneW, tileH, 10);
+      ctx.fillStyle = tk.card;
+      ctx.fill();
+      ctx.font = `500 10px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText('主创制作会社', rightZoneX + 12, botTileY + 23);
+      ctx.font = `700 15.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.fillText(ellipsize(ctx, champ.developer || '未知会社', rightZoneW - 24), rightZoneX + 12, botTileY + 52);
+
+      cursorY = upperY + heroBoxH;
+    } else {
+      // Strict 1:1 Equal-Height Split (244px, 18px center gap aligned with 05+ 2-Col Directory!)
+      const splitH = 244;
+      const splitGap = 18;
+      const leftW = (innerW - splitGap) / 2;
+      const rightX = x + padX + leftW + splitGap;
+      const rightW = leftW;
+
+      // Left Col: 01 Collector Card (Full-Height Cover + Compact Right Stack)
+      drawCollectorCardBg(ctx, x + padX, upperY, leftW, splitH, 15, glowRgb, tk);
+
+      const cPadX = 16;
+      const cX = x + padX + cPadX;
+      const cInnerW = leftW - cPadX * 2;
+
+      const covW = 142;
+      const covH = 212;
+      const covY = upperY + 16;
+      drawCoverImage(ctx, top4Imgs[0], champ.title, cX, covY, covW, covH, 10, tk);
+
+      const mX = cX + covW + 16;
+      const mW = cInnerW - covW - 16;
+      const cPillW = drawPill(ctx, champKicker, mX, covY + 2, tk.gold, tk.goldSoft, 10, 19);
+      if (champ.ratingValue && champ.ratingValue > 0) {
+        const rVal = Number(champ.ratingValue).toFixed(champ.ratingIsPersonal && Number.isInteger(champ.ratingValue) ? 0 : 1);
+        ctx.font = `650 11px ${FONT_SANS}`;
+        ctx.fillStyle = tk.gold;
+        ctx.fillText(`★ ${rVal}`, mX + cPillW + 10, covY + 15);
+      }
+
+      ctx.font = `740 16.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      const cTitleLines = wrapLines(ctx, champ.title, mW, 2);
+      cTitleLines.forEach((ln, li) => {
+        ctx.fillText(ln, mX, covY + 43 + li * 21);
+      });
+
+      const cDevY = covY + 43 + cTitleLines.length * 21 + 6;
+      ctx.font = `400 11.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textSecondary;
+      const cDaysTxt = champ.activeDays > 0 ? ` · 活跃 ${champ.activeDays} 天` : ' · 历史累计';
+      ctx.fillText(ellipsize(ctx, `${champ.developer || '未知会社'}${cDaysTxt}`, mW), mX, cDevY);
+
+      const stW = drawQuietStatusInline(ctx, champ, isOverview, mX, cDevY + 21, tk);
+      if (champ.activeDays > 0) {
+        const avgStr = `日均 ${fmtDur(Math.round(champ.minutes / champ.activeDays))}`;
+        ctx.font = `400 11px ${FONT_SANS}`;
+        ctx.fillStyle = tk.textMuted;
+        if (mX + stW + 10 + ctx.measureText(avgStr).width <= mX + mW) {
+          ctx.fillText(avgStr, mX + stW + 10, cDevY + 21);
         }
       }
 
-      ctx.font = `700 14.5px ${FONT_SANS}`;
-      ctx.fillStyle = tk.textPrimary;
-      ctx.fillText(fmtDur(g.minutes), cx + 10, posterY + posterH - 22);
+      // Bottom of Right Column (flush with cover bottom): Divider + Big Hours + Generous Gap + True-Share Dark-Gold Ruler
+      const covBotY = covY + covH;
+      drawSolidHLine(ctx, mX, mX + mW, covBotY - 58, tk.border);
 
-      ctx.font = `500 11px ${FONT_SANS}`;
+      const footNumY = covBotY - 19;
+      const cDur = fmtBigDur(champ.minutes);
+      ctx.font = `780 28px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.fillText(cDur.val, mX, footNumY);
+      const valW = ctx.measureText(cDur.val).width;
+
+      ctx.font = `550 12px ${FONT_SANS}`;
       ctx.fillStyle = tk.textMuted;
+      ctx.fillText(cDur.unit, mX + valW + 5, footNumY - 1);
+
+      ctx.font = `500 11.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textSecondary;
       ctx.textAlign = 'right';
-      ctx.fillText(`占全年 ${fmtPct(g.shareRatio)}`, cx + cardW - 10, posterY + posterH - 22);
+      ctx.fillText(`${sharePrefix} ${fmtPct(champ.shareRatio)}`, mX + mW, footNumY - 1);
       ctx.textAlign = 'left';
 
-      roundRectPath(ctx, cx + 10, posterY + posterH - 13, cw, 5, 99);
-      ctx.fillStyle = tk.track;
-      ctx.fill();
+      drawGoldRuler(ctx, mX, covBotY - 3, mW, champ.shareRatio || 0, tk);
 
-      const trueRatio = Math.max(0, Math.min(1, g.shareRatio || 0));
-      if (trueRatio > 0) {
-        roundRectPath(ctx, cx + 10, posterY + posterH - 13, Math.max(4, cw * trueRatio), 5, 99);
-        ctx.fillStyle = idx === 0 ? tk.gold : tk.entityPalette[idx % tk.entityPalette.length];
+      // Right Col: 02..04 Equal-Height Ladder (3 Decoupled Lines -> Strict Identical Bar Track Width!)
+      const rowGap = 8;
+      const rowH = (splitH - rowGap * (podium.length - 1)) / podium.length;
+      const ladderAlphas = [0.88, 0.68, 0.50];
+
+      podium.forEach((g, idx) => {
+        const ry = upperY + idx * (rowH + rowGap);
+        roundRectPath(ctx, rightX, ry, rightW, rowH, 13);
+        ctx.fillStyle = tk.cardSubtle;
         ctx.fill();
+
+        const midY = ry + rowH / 2;
+
+        // Translucent Tabular Rank 02 / 03 / 04
+        ctx.save();
+        ctx.font = `760 21px ${FONT_SANS}`;
+        ctx.fillStyle = tk.textPrimary;
+        ctx.globalAlpha = 0.22;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(g.rank).padStart(2, '0'), rightX + 22, midY + 1);
+        ctx.restore();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+
+        // Compact Cover (46x62)
+        const lCovW = 46;
+        const lCovH = Math.min(62, rowH - 12);
+        drawCoverImage(ctx, top4Imgs[idx + 1], g.title, rightX + 42, midY - lCovH / 2, lCovW, lCovH, 7, tk);
+
+        // Decoupled 3-Line Info Area
+        const ix = rightX + 100;
+        const iw = rightW - 114;
+        const line1Y = midY - 13;
+        const line2Y = midY + 6;
+        const barY = midY + 18;
+
+        // Line 1: Title + 24px Safety Gap + Hours & Share%
+        const hrsTxt = fmtDur(g.minutes);
+        const pctTxt = `${sharePrefix} ${fmtPct(g.shareRatio)}`;
+        ctx.font = `500 10.5px ${FONT_SANS}`;
+        const pctW = ctx.measureText(pctTxt).width;
+        ctx.font = `700 13.5px ${FONT_SANS}`;
+        const hrsW = ctx.measureText(hrsTxt).width;
+        const rightMetricsW = hrsW + pctW + 7 + 24;
+
+        ctx.font = `660 13.5px ${FONT_SANS}`;
+        ctx.fillStyle = tk.textPrimary;
+        ctx.fillText(ellipsize(ctx, g.title, Math.max(80, iw - rightMetricsW)), ix, line1Y);
+
+        ctx.font = `500 10.5px ${FONT_SANS}`;
+        ctx.fillStyle = tk.textMuted;
+        ctx.textAlign = 'right';
+        ctx.fillText(pctTxt, ix + iw, line1Y);
+        ctx.font = `700 13.5px ${FONT_SANS}`;
+        ctx.fillStyle = tk.textPrimary;
+        ctx.fillText(hrsTxt, ix + iw - pctW - 7, line1Y);
+        ctx.textAlign = 'left';
+
+        // Line 2: Left-aligned Developer   ● Status   ★ Rating
+        const statusTxt = normalizeStatusLabel(g.playStatus, g.playStatusLabel);
+        const rTxt = (g.ratingValue && g.ratingValue > 0)
+          ? `★ ${Number(g.ratingValue).toFixed(g.ratingIsPersonal && Number.isInteger(g.ratingValue) ? 0 : 1)}`
+          : '';
+        ctx.font = `500 10.5px ${FONT_SANS}`;
+        const statusW = 10 + ctx.measureText(statusTxt).width;
+        ctx.font = `600 10.5px ${FONT_SANS}`;
+        const ratingW = rTxt ? (9 + ctx.measureText(rTxt).width) : 0;
+        const maxDevW = Math.max(60, iw - statusW - ratingW - 14);
+
+        ctx.font = `400 11px ${FONT_SANS}`;
+        ctx.fillStyle = tk.textMuted;
+        const devClean = ellipsize(ctx, g.developer || '未知会社', maxDevW);
+        ctx.fillText(devClean, ix, line2Y);
+        const devW = ctx.measureText(devClean).width;
+
+        let mx2 = ix + devW + 10;
+        const stDrawnW = drawQuietStatusInline(ctx, g, isOverview, mx2, line2Y, tk);
+        if (rTxt) {
+          mx2 += stDrawnW + 9;
+          ctx.font = `600 10.5px ${FONT_SANS}`;
+          ctx.fillStyle = tk.gold;
+          ctx.fillText(rTxt, mx2, line2Y);
+        }
+
+        // Line 3: Strict Equal-Width Full Track (exact true shareRatio scale!)
+        roundRectPath(ctx, ix, barY, iw, 4, 99);
+        ctx.fillStyle = tk.track;
+        ctx.fill();
+
+        const trueRatio = Math.max(0.03, Math.min(1, g.shareRatio || 0));
+        roundRectPath(ctx, ix, barY, Math.max(6, iw * trueRatio), 4, 99);
+        ctx.fillStyle = tk.accent;
+        ctx.globalAlpha = ladderAlphas[idx] ?? 0.50;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+
+      cursorY = upperY + splitH;
+    }
+
+    // Lower Zone: 05+ Minimalist Borderless 2-Column Directory (18px center gap matching upper 1:1 split!)
+    if (runners && runners.length > 0) {
+      const topDivY = cursorY + 14;
+      drawSolidHLine(ctx, x + padX, x + w - padX, topDivY, tk.border);
+      drawMinimalistDirectoryRows(ctx, x + padX, topDivY + 8, innerW, runners, runnerImgs, isOverview, tk, false);
+    }
+  }
+
+  /**
+   * Unified Minimalist Borderless Game Directory Renderer (Weekly 02+, Monthly/Annual/Overview 05+).
+   * Zero heavy boxes, zero colored bullet dots, zero solid pills, zero bottom colored bars;
+   * renders quiet colored status dot + text, pure dark-gold ★ rating, and whisper-thin row dividers.
+   */
+  function drawMinimalistDirectoryRows(ctx, startX, startY, availW, games, imgs, isOverview, tk, singleCol = false) {
+    if (!games || games.length === 0) return;
+    const isSingle = singleCol || games.length === 1;
+    const colGap = 18;
+    const halfW = (availW - colGap) / 2;
+    const rowH = 56;
+    const totalRows = isSingle ? games.length : Math.ceil(games.length / 2);
+
+    games.forEach((g, idx) => {
+      const col = isSingle ? 0 : (idx % 2);
+      const row = isSingle ? idx : Math.floor(idx / 2);
+      const rx = startX + col * (halfW + colGap);
+      const rw = isSingle ? availW : halfW;
+      const ry = startY + row * rowH;
+      const midY = ry + rowH / 2;
+
+      if (row < totalRows - 1) {
+        ctx.save();
+        ctx.globalAlpha = 0.52;
+        drawSolidHLine(ctx, rx, rx + rw, ry + rowH, tk.border);
+        ctx.restore();
+      }
+
+      // Muted Tabular Rank (02 / 03 / 05 — no #)
+      ctx.font = `650 11.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(g.rank).padStart(2, '0'), rx + 12, midY + 4);
+      ctx.textAlign = 'left';
+
+      // Mini Cover (34x44)
+      drawCoverImage(ctx, imgs[idx], g.title, rx + 28, midY - 22, 34, 44, 5, tk);
+
+      // Right-aligned Hours + Share%
+      const hrsTxt = fmtDur(g.minutes);
+      const pctTxt = `占 ${fmtPct(g.shareRatio)}`;
+      ctx.font = `680 12.5px ${FONT_SANS}`;
+      const hrsW = ctx.measureText(hrsTxt).width;
+      ctx.font = `500 10.5px ${FONT_SANS}`;
+      const pctW = ctx.measureText(pctTxt).width;
+      const rightBlockW = Math.max(hrsW, pctW) + 14;
+
+      ctx.font = `680 12.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.textAlign = 'right';
+      ctx.fillText(hrsTxt, rx + rw, midY - 3);
+      ctx.font = `500 10.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText(pctTxt, rx + rw, midY + 13);
+      ctx.textAlign = 'left';
+
+      // Center Title + Quiet Subline (developer · days  ● status  ★ rating)
+      const tx = rx + 72;
+      const tw = Math.max(60, rw - 72 - rightBlockW);
+      ctx.font = `620 13px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.fillText(ellipsize(ctx, g.title, tw), tx, midY - 3);
+
+      const dSuffix = g.activeDays > 0 ? ` · 活跃 ${g.activeDays} 天` : ' · 历史累计';
+      const statusTxt = normalizeStatusLabel(g.playStatus, g.playStatusLabel);
+      const rTxt = (g.ratingValue && g.ratingValue > 0)
+        ? `★ ${Number(g.ratingValue).toFixed(g.ratingIsPersonal && Number.isInteger(g.ratingValue) ? 0 : 1)}`
+        : '';
+
+      ctx.font = `500 10.5px ${FONT_SANS}`;
+      const stW = 10 + ctx.measureText(statusTxt).width;
+      ctx.font = `600 10.5px ${FONT_SANS}`;
+      const rW = rTxt ? (8 + ctx.measureText(rTxt).width) : 0;
+      const devMaxW = Math.max(40, tw - stW - rW - 10);
+
+      ctx.font = `400 10.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      const devStr = ellipsize(ctx, `${g.developer || '未知会社'}${dSuffix}`, devMaxW);
+      ctx.fillText(devStr, tx, midY + 13);
+      const drawnDevW = ctx.measureText(devStr).width;
+
+      let sx = tx + drawnDevW + 9;
+      if (sx + stW <= tx + tw + 2) {
+        const drawnStW = drawQuietStatusInline(ctx, g, isOverview, sx, midY + 13, tk);
+        sx += drawnStW + 8;
+        if (rTxt && sx + ctx.measureText(rTxt).width <= tx + tw + 4) {
+          ctx.font = `600 10.5px ${FONT_SANS}`;
+          ctx.fillStyle = tk.gold;
+          ctx.fillText(rTxt, sx, midY + 13);
+        }
       }
     });
-
-    if (runners && runners.length > 0) {
-      const divY = posterY + posterH + 14;
-      drawSolidHLine(ctx, x + padX, x + w - padX, divY, tk.border);
-      drawCompactTwoColRows(ctx, x + padX, divY + 14, innerW, runners, runnerImgs, true, tk);
-    }
   }
 
   function drawTwoColRunnerUpCard(ctx, x, y, w, h, title, totalGamesCount, games, imgs, useEntityPalette, tk) {
@@ -2052,17 +2715,16 @@
     ctx.font = `500 11.5px ${FONT_SANS}`;
     ctx.fillStyle = tk.textMuted;
     ctx.textAlign = 'right';
-    ctx.fillText(`本期共涉猎 ${totalGamesCount} 部作品`, x + w - 20, y + 28);
+    ctx.fillText(`本周共游玩 ${totalGamesCount} 部作品`, x + w - 20, y + 28);
     ctx.textAlign = 'left';
 
-    drawCompactTwoColRows(ctx, x + 20, y + 46, w - 40, games, imgs, useEntityPalette, tk);
+    drawMinimalistDirectoryRows(ctx, x + 20, y + 46, w - 40, games, imgs, false, tk, false);
   }
 
-  function drawCompactTwoColRows(ctx, startX, startY, availW, games, imgs, useEntityPalette, tk) {
+  function drawCompactTwoColRows(ctx, startX, startY, availW, games, imgs, useEntityPalette, tk, tileH = 70) {
     const colGap = 12;
     const rowGap = 10;
     const halfW = (availW - colGap) / 2;
-    const tileH = 70;
 
     games.forEach((g, idx) => {
       const isSingleFull = games.length === 1;
@@ -2090,14 +2752,12 @@
     const studios = (view.studios || []).slice(0, 4);
 
     studios.forEach((s, idx) => {
-      const sy = y + 48 + idx * 42;
-      const stColor = tk.entityPalette[idx % tk.entityPalette.length];
-
-      drawDot(ctx, x + 24, sy + 8, 3.3, stColor);
+      const sy = y + 48 + idx * 44;
+      const op = MONO_BLUE_STEPS[idx] ?? 0.42;
 
       ctx.font = `650 12.5px ${FONT_SANS}`;
       ctx.fillStyle = tk.textPrimary;
-      ctx.fillText(ellipsize(ctx, `${idx + 1}. ${s.name}  《${s.representativeGame}》`, w - 168), x + 32, sy + 12);
+      ctx.fillText(ellipsize(ctx, `${idx + 1}. ${s.name}  《${s.representativeGame}》`, w - 156), x + 20, sy + 12);
 
       ctx.font = `500 11.5px ${FONT_SANS}`;
       ctx.fillStyle = tk.textSecondary;
@@ -2112,8 +2772,10 @@
       const trueShare = Math.max(0, Math.min(1, s.shareRatio || 0));
       if (trueShare > 0) {
         roundRectPath(ctx, x + 20, sy + 21, Math.max(4, (w - 40) * trueShare), 5.5, 99);
-        ctx.fillStyle = stColor;
+        ctx.fillStyle = tk.accent;
+        ctx.globalAlpha = op;
         ctx.fill();
+        ctx.globalAlpha = 1;
       }
     });
   }
@@ -2126,16 +2788,14 @@
     ctx.fillText('高频题材 Tag 画像', x + 20, y + 27);
 
     const tags = view.tags || [];
-    const barTags = tags.slice(0, 2);
+    const barTags = tags.slice(0, 3);
     barTags.forEach((t, idx) => {
-      const ty = y + 48 + idx * 38;
-      const tgColor = tk.entityPalette[(idx + 2) % tk.entityPalette.length];
-
-      drawDot(ctx, x + 24, ty + 7, 3.3, tgColor);
+      const ty = y + 46 + idx * 36;
+      const op = MONO_BLUE_STEPS[idx] ?? 0.56;
 
       ctx.font = `650 12.5px ${FONT_SANS}`;
       ctx.fillStyle = tk.textPrimary;
-      ctx.fillText(ellipsize(ctx, `# ${t.name} (${t.gamesCount} 部)`, w - 180), x + 32, ty + 11);
+      ctx.fillText(ellipsize(ctx, `# ${t.name} (${t.gamesCount} 部)`, w - 168), x + 20, ty + 11);
 
       ctx.font = `500 11.5px ${FONT_SANS}`;
       ctx.fillStyle = tk.textSecondary;
@@ -2143,44 +2803,211 @@
       ctx.fillText(`${fmtDur(t.minutes)} · 覆盖 ${fmtPct(t.weightRatio)}`, x + w - 20, ty + 11);
       ctx.textAlign = 'left';
 
-      roundRectPath(ctx, x + 20, ty + 19, w - 40, 5.5, 99);
+      roundRectPath(ctx, x + 20, ty + 19, w - 40, 5, 99);
       ctx.fillStyle = tk.track;
       ctx.fill();
 
       const trueCov = Math.max(0, Math.min(1, t.weightRatio || 0));
       if (trueCov > 0) {
-        roundRectPath(ctx, x + 20, ty + 19, Math.max(4, (w - 40) * trueCov), 5.5, 99);
-        ctx.fillStyle = tgColor;
+        roundRectPath(ctx, x + 20, ty + 19, Math.max(4, (w - 40) * trueCov), 5, 99);
+        ctx.fillStyle = tk.accent;
+        ctx.globalAlpha = op;
         ctx.fill();
+        ctx.globalAlpha = 1;
       }
     });
 
-    const capsules = tags.slice(2, 11);
+    const capsules = tags.slice(3, 13);
     let cx = x + 20;
-    let cy = y + 132;
-    capsules.forEach((t, idx) => {
-      ctx.font = `600 11.5px ${FONT_SANS}`;
-      const label = ellipsize(ctx, `#${t.name} · ${fmtCompact(t.minutes)}`, w - 62);
+    let cy = y + 162;
+    capsules.forEach(t => {
+      ctx.font = `600 11px ${FONT_SANS}`;
+      const label = ellipsize(ctx, `#${t.name}  ${fmtCompact(t.minutes)}`, w - 62);
       const tw = ctx.measureText(label).width + 20;
       if (cx + tw > x + w - 18) {
         cx = x + 20;
-        cy += 31;
+        cy += 30;
       }
-      if (cy + 24 <= y + h - 12) {
-        const isHighlight = idx < 2;
-        roundRectPath(ctx, cx, cy, tw, 24, 999);
-        ctx.fillStyle = isHighlight ? tk.accentSoft : tk.cardSubtle;
+      if (cy + 23 <= y + h - 10) {
+        roundRectPath(ctx, cx, cy, tw, 23, 999);
+        ctx.fillStyle = tk.cardSubtle;
         ctx.fill();
-        if (!isHighlight) {
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = tk.border;
-          ctx.stroke();
-        }
-        ctx.fillStyle = isHighlight ? tk.accent : tk.textPrimary;
-        ctx.fillText(label, cx + 10, cy + 16);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = tk.border;
+        ctx.stroke();
+        ctx.fillStyle = tk.textPrimary;
+        ctx.fillText(label, cx + 10, cy + 15.5);
         cx += tw + 7;
       }
     });
+  }
+
+  /* ================= OVERVIEW (LIFETIME ARCHIVE) SECTIONS ================= */
+
+  function drawOverviewTimelineCard(ctx, x, y, w, h, view, todayYear, tk) {
+    drawBentoCard(ctx, x, y, w, h, tk, 18);
+
+    const ov = view.overview || {};
+    const ms = ov.milestones || {};
+    const isYearly = ov.timelineGranularity === 'year';
+
+    ctx.font = `650 14px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textPrimary;
+    ctx.fillText(isYearly ? '历年游玩时长演进' : '生涯月度游玩走势', x + 20, y + 27);
+
+    if (ms.peakPeriodLabel) {
+      const tag = `峰值：${ms.peakPeriodLabel}`;
+      ctx.font = `600 10.5px ${FONT_SANS}`;
+      const tw = ctx.measureText(tag).width + 17;
+      drawPill(ctx, tag, x + w - 18 - tw, y + 13, tk.accent, tk.accentSoft, 10.5, 19);
+    }
+
+    const items = ov.timeline || [];
+    if (items.length === 0) return;
+
+    const axisGutter = 42;
+    const plotX = x + 18 + axisGutter;
+    const plotW = w - 36 - axisGutter;
+    const plotTop = y + 58;
+    const plotH = h - 122;
+    const baseY = plotTop + plotH;
+    const rawMaxM = Math.max(60, ...items.map(t => t.minutes || 0));
+    const axis = computeNiceAxisScale(rawMaxM);
+
+    drawDashedHLine(ctx, plotX, plotX + plotW, plotTop, tk.guideLine);
+    drawDashedHLine(ctx, plotX, plotX + plotW, plotTop + plotH / 2, tk.guideLine);
+    drawSolidHLine(ctx, plotX, plotX + plotW, baseY, tk.border);
+
+    ctx.font = `500 9.5px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textMuted;
+    ctx.textAlign = 'right';
+    ctx.fillText(axis.maxLabel, plotX - 6, plotTop + 3);
+    ctx.fillText(axis.midLabel, plotX - 6, plotTop + plotH / 2 + 3);
+    ctx.textAlign = 'left';
+
+    const isFewCols = isYearly && items.length <= 4;
+    const slotW = isFewCols
+      ? Math.min(plotW / items.length, items.length <= 2 ? 116 : 96)
+      : (plotW / items.length);
+    const startX = isFewCols
+      ? (plotX + (plotW - slotW * items.length) / 2)
+      : plotX;
+    const barW = Math.min(isFewCols ? 40 : (isYearly ? 42 : 25), slotW * 0.54);
+
+    items.forEach((t, idx) => {
+      const cx = startX + idx * slotW + slotW / 2;
+      const bx = cx - barW / 2;
+
+      if (t.minutes > 0) {
+        const barH = Math.max(6, (t.minutes / axis.maxMins) * plotH);
+        const by = baseY - barH;
+        roundRectPath(ctx, bx, by, barW, barH, [6, 6, 2, 2]);
+        ctx.fillStyle = tk.accent;
+        ctx.globalAlpha = t.isPeak ? 1 : 0.46;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.font = `${t.isPeak ? '700' : '500'} 10px ${FONT_SANS}`;
+        ctx.fillStyle = t.isPeak ? tk.accent : tk.textSecondary;
+        ctx.textAlign = 'center';
+        ctx.fillText(fmtCompact(t.minutes), cx, by - 5);
+      } else {
+        roundRectPath(ctx, cx - barW * 0.42, baseY - 3, barW * 0.84, 3, 2);
+        ctx.fillStyle = tk.track;
+        ctx.fill();
+      }
+
+      ctx.font = `${t.isPeak ? '700' : '500'} 11px ${FONT_SANS}`;
+      ctx.fillStyle = t.isPeak ? tk.accent : tk.textSecondary;
+      ctx.textAlign = 'center';
+      ctx.fillText(t.label, cx, baseY + 17);
+      ctx.textAlign = 'left';
+    });
+
+    // Bottom Comparison Commentary Strip (aligns visual density with right Milestones card)
+    const comment = buildOverviewTimelineComment(items, isYearly, todayYear);
+    drawSubtleTile(ctx, x + 20, y + h - 34, w - 40, 22, tk, 7);
+    drawDot(ctx, x + 30, y + h - 23, 3, tk.accent);
+    ctx.font = `400 10.5px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textSecondary;
+    ctx.fillText(ellipsize(ctx, comment, w - 64), x + 38, y + h - 19);
+  }
+
+  function drawOverviewMilestonesCard(ctx, x, y, w, h, view, tk) {
+    drawBentoCard(ctx, x, y, w, h, tk, 18);
+
+    ctx.font = `650 14px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textPrimary;
+    ctx.fillText('生涯高光里程碑', x + 20, y + 27);
+
+    const ms = (view.overview && view.overview.milestones) || {};
+    const compactPeakDay = formatCompactPeakDayDate(ms.peakDayDate, true);
+    const tiles = [
+      {
+        kicker: '启程初遇之日',
+        big: ms.firstDateText || '暂无记录',
+        sub: ms.firstGameTitle && ms.firstGameTitle !== '—' ? `《${ms.firstGameTitle}》` : '—'
+      },
+      {
+        kicker: '单日最高肝度',
+        big: fmtDur(ms.peakDayMinutes),
+        sub: `${compactPeakDay} · 《${ms.peakDayTopGame || '—'}》`
+      },
+      {
+        kicker: ms.peakPeriodKicker || '最活跃年份',
+        big: ms.peakPeriodLabel || '暂无',
+        sub: ms.peakPeriodSub || '—'
+      },
+      {
+        kicker: '最长连续打卡',
+        big: `${ms.longestStreakDays || 0} 天`,
+        sub: ms.longestStreakRange || '—'
+      }
+    ];
+
+    const pad = 16;
+    const gap = 10;
+    const tw = (w - pad * 2 - gap) / 2;
+    const th = (h - 44 - pad - gap) / 2;
+
+    tiles.forEach((t, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const tx = x + pad + col * (tw + gap);
+      const ty = y + 42 + row * (th + gap);
+
+      drawSubtleTile(ctx, tx, ty, tw, th, tk, 12);
+
+      ctx.font = `600 10.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textMuted;
+      ctx.fillText(t.kicker, tx + 12, ty + 20);
+
+      ctx.font = `700 17.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textPrimary;
+      ctx.fillText(ellipsize(ctx, t.big, tw - 24), tx + 12, ty + 47);
+
+      ctx.font = `400 10.5px ${FONT_SANS}`;
+      ctx.fillStyle = tk.textSecondary;
+      ctx.fillText(ellipsize(ctx, t.sub, tw - 24), tx + 12, ty + th - 12);
+    });
+  }
+
+  function drawOverviewWeekdayCard(ctx, x, y, w, h, view, tk) {
+    drawBentoCard(ctx, x, y, w, h, tk, 18);
+
+    const padX = 20;
+    const innerW = w - padX * 2;
+    ctx.font = `650 14px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textPrimary;
+    ctx.fillText('全历史星期游玩习惯', x + padX, y + 27);
+
+    drawMiniBaselineBars(ctx, x + padX, y + 58, innerW, 108, view.weekdays || [], false, tk);
+
+    drawSubtleTile(ctx, x + padX, y + h - 36, innerW, 22, tk, 7);
+    drawDot(ctx, x + padX + 10, y + h - 25, 3, tk.accent);
+    ctx.font = `400 10.5px ${FONT_SANS}`;
+    ctx.fillStyle = tk.textSecondary;
+    ctx.fillText(ellipsize(ctx, view.rhythmComment || '', innerW - 26), x + padX + 18, y + h - 21);
   }
 
   window.PlayReportPoster = {
