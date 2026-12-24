@@ -65,7 +65,7 @@ if (-not (Test-Path -LiteralPath $submoduleProj)) {
         }
     }
     if ([string]::IsNullOrWhiteSpace($PotatoVnInstallDir) -or -not (Test-Path -LiteralPath $PotatoVnInstallDir)) {
-        throw "Submodule 'PotatoVN' is not initialized and no local PotatoVN installation was found. Run 'git submodule update --init --recursive' or pass -PotatoVnInstallDir."
+        throw "No local PotatoVN installation was found. Install PotatoVN or pass -PotatoVnInstallDir."
     }
     $buildArgs += "-p:PotatoVnInstallDir=$PotatoVnInstallDir"
 }
@@ -77,10 +77,18 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $asmName = "A$PluginId"
-$binCandidates = @(
-    (Join-Path $projectRoot "bin\$Configuration\net8.0-windows10.0.22621.0"),
-    (Join-Path $projectRoot "bin\$Configuration\net8.0")
-)
+$binCandidates = if (Test-Path -LiteralPath $submoduleProj) {
+    @(
+        (Join-Path $projectRoot "bin\$Configuration\net8.0-windows10.0.22621.0"),
+        (Join-Path $projectRoot "bin\$Configuration\net8.0")
+    )
+}
+else {
+    @(
+        (Join-Path $projectRoot "bin\$Configuration\net8.0"),
+        (Join-Path $projectRoot "bin\$Configuration\net8.0-windows10.0.22621.0")
+    )
+}
 $binDir = $binCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ "$asmName.dll") } | Select-Object -First 1
 if (-not $binDir) {
     $dllHit = Get-ChildItem -LiteralPath (Join-Path $projectRoot "bin\$Configuration") -Recurse -Filter "$asmName.dll" -File | Select-Object -First 1

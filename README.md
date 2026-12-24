@@ -44,10 +44,10 @@
 
 ## 本地构建
 
-环境要求：Windows 10 / 11、.NET 8+ SDK、PowerShell。
+环境要求：Windows 10 / 11、.NET 8+ SDK、PowerShell、已安装 PotatoVN。
 
 ```powershell
-git clone --recurse-submodules https://github.com/Fl4tsnark/PotatoVN-PlayReport.git
+git clone https://github.com/Fl4tsnark/PotatoVN-PlayReport.git
 cd PotatoVN-PlayReport
 powershell -ExecutionPolicy Bypass -File .\build-package.ps1
 ```

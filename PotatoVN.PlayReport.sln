@@ -4,8 +4,6 @@ VisualStudioVersion = 17.10.35013.160
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PotatoVN.PlayReport.Plugin", "PotatoVN.PlayReport.Plugin.csproj", "{DD9F9059-C2A6-46B2-AE96-D934801A4393}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GalgameManager.WinApp.Base", "PotatoVN\GalgameManager.WinApp.Base\GalgameManager.WinApp.Base.csproj", "{B73E0E2A-7652-41EA-9E3A-6A8C5F84336A}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x86 = Debug|x86
