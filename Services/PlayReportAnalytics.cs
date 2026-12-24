@@ -656,7 +656,7 @@ public static class PlayReportAnalytics
         var recentlyAdded = games
             .Where(g => g.AddTime.HasValue)
             .OrderByDescending(g => g.AddTime!.Value)
-            .Take(6)
+            .Take(12)
             .ToList();
 
         var appreciation = BuildAppreciationSummary(
@@ -1240,7 +1240,6 @@ public static class PlayReportAnalytics
 
         var addedDtos = newAddedGames
             .OrderByDescending(g => g.AddTime)
-            .Take(6)
             .Select(g => new SimpleGameBadgeDto
             {
                 Id = g.Uuid.ToString("N"),

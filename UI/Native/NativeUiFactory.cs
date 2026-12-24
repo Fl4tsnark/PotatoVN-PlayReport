@@ -280,15 +280,17 @@ internal static class NativeUiFactory
         return button;
     }
 
-    public static Panel Wrap(IEnumerable<UIElement> items)
+    public static Panel Wrap(IEnumerable<UIElement> items, int maxRows = 0, Action<int>? onVisibleCountChanged = null)
     {
-        var panel = new ChipPanel();
+        var panel = new ChipPanel(maxRows, onVisibleCountChanged);
         foreach (var item in items) panel.Children.Add(item);
         return panel;
     }
 
-    private sealed class ChipPanel : Panel
+    private sealed class ChipPanel(int maxRows, Action<int>? onVisibleCountChanged) : Panel
     {
+        private int _lastVisibleCount = -1;
+
         protected override Size MeasureOverride(Size availableSize) => Layout(availableSize.Width, false);
 
         protected override Size ArrangeOverride(Size finalSize)
@@ -299,22 +301,58 @@ internal static class NativeUiFactory
 
         private Size Layout(double width, bool arrange)
         {
+            bool overflowed = false;
+            int row = 0, visibleCount = 0;
             double left = 0, top = 0, height = 0, used = 0;
             foreach (var item in Children)
             {
                 if (!arrange) item.Measure(new Size(width, double.PositiveInfinity));
+                if (overflowed)
+                {
+                    if (arrange) HideOverflow(item);
+                    continue;
+                }
                 var size = item.DesiredSize;
                 if (left > 0 && left + size.Width > width)
                 {
+                    row++;
+                    if (maxRows > 0 && row >= maxRows)
+                    {
+                        overflowed = true;
+                        if (arrange) HideOverflow(item);
+                        continue;
+                    }
                     top += height + 6;
                     left = height = 0;
                 }
-                if (arrange) item.Arrange(new Rect(left, top, size.Width, size.Height));
+                if (arrange)
+                {
+                    item.Opacity = 1;
+                    item.IsHitTestVisible = true;
+                    if (item is Control control) control.IsTabStop = true;
+                    item.Arrange(new Rect(left, top, size.Width, size.Height));
+                }
+                visibleCount++;
                 used = Math.Max(used, left + size.Width);
                 height = Math.Max(height, size.Height);
                 left += size.Width + 7;
             }
+            if (arrange && onVisibleCountChanged is not null && visibleCount != _lastVisibleCount)
+            {
+                _lastVisibleCount = visibleCount;
+                int count = visibleCount;
+                if (DispatcherQueue is { } queue) queue.TryEnqueue(() => onVisibleCountChanged(count));
+                else onVisibleCountChanged(count);
+            }
             return new Size(used, top + height);
+        }
+
+        private static void HideOverflow(UIElement item)
+        {
+            item.Opacity = 0;
+            item.IsHitTestVisible = false;
+            if (item is Control control) control.IsTabStop = false;
+            item.Arrange(new Rect(0, 0, 0, 0));
         }
     }
 }

@@ -1,6 +1,9 @@
+using Microsoft.UI.Composition;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using PotatoVN.PlayReport.Models;
 using static PotatoVN.PlayReport.UI.Native.NativeTheme;
@@ -215,7 +218,7 @@ internal static class NativeHonorHall
         return Split(Card(studios), Card(tags), 1, 1, 760);
     }
 
-    public static Border BuildAppreciationCard(PeriodViewPayloadDto payload, bool isOverview, Action<string> openGame)
+    public static Border BuildAppreciationCard(PeriodViewPayloadDto payload, bool isOverview, Action<string> openGame, bool forExport = false)
     {
         var summary = payload.Appreciation;
         int library = payload.Overview?.TotalLibraryGames ?? 0;
@@ -241,10 +244,36 @@ internal static class NativeHonorHall
         int completed = payload.Overview?.CompletedGamesCount ?? payload.Kpi.CompletedInPeriodCount;
         content.Children.Add(Tiles(2, 8, Card(Stack(5, Text(ratingLabel, 12, Secondary), rating), true),
             SubCard(isOverview ? "全库玩过 / 已玩" : "玩过 / 本月游玩", $"{completed} / {payload.Games.Count} 部")));
-        content.Children.Add(Pair(Line(isOverview ? "最近入库作品" : "本月新入库作品", 12, Primary, true),
-            Line(isOverview ? $"全库 {library} 部" : $"{payload.Kpi.NewAddedCount} 部")));
+        FrameworkElement addedHeaderRight;
+        Action<int>? onChipsMeasured = null;
+        if (isOverview)
+        {
+            addedHeaderRight = Line($"全库 {library} 部");
+        }
+        else if (!forExport && summary.NewAddedGames.Count > 2)
+        {
+            var staticLabel = Line($"共 {payload.Kpi.NewAddedCount} 部");
+            var flyoutButton = BuildNewAddedFlyoutButton(summary.NewAddedGames, openGame);
+            flyoutButton.Visibility = Visibility.Collapsed;
+            var host = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            host.Children.Add(staticLabel);
+            host.Children.Add(flyoutButton);
+            addedHeaderRight = host;
+            int totalAdded = summary.NewAddedGames.Count;
+            onChipsMeasured = visibleCount =>
+            {
+                bool hasMore = visibleCount < totalAdded;
+                flyoutButton.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
+                staticLabel.Visibility = hasMore ? Visibility.Collapsed : Visibility.Visible;
+            };
+        }
+        else
+        {
+            addedHeaderRight = Line($"共 {payload.Kpi.NewAddedCount} 部");
+        }
+        content.Children.Add(Pair(Line(isOverview ? "最近入库作品" : "本月新入库作品", 12, Primary, true), addedHeaderRight));
         var chips = new List<UIElement>();
-        foreach (var game in summary.NewAddedGames.Take(4))
+        foreach (var game in summary.NewAddedGames.Take(12))
         {
             var title = Line(game.Title, 11.5);
             title.MaxWidth = 120;
@@ -252,8 +281,135 @@ internal static class NativeHonorHall
             chip.Background = GetBrush(null, Surface);
             chips.Add(chip);
         }
-        if (!isOverview && chips.Count > 0 && payload.Kpi.NewAddedCount > chips.Count) chips.Add(Pill($"+{payload.Kpi.NewAddedCount - chips.Count} 部更多"));
-        content.Children.Add(chips.Count == 0 ? Text(isOverview ? "暂无入库日期记录" : "本月暂未购入或登记新作品", 12, Muted) : Wrap(chips));
+        content.Children.Add(chips.Count == 0
+            ? Text(isOverview ? "暂无入库日期记录" : "本月暂未购入或登记新作品", 12, Muted)
+            : Wrap(chips, maxRows: 2, onVisibleCountChanged: onChipsMeasured));
         return Card(content);
+    }
+
+    private sealed class FlyoutDesktopAcrylicBackdrop : SystemBackdrop
+    {
+        private readonly bool _isLight;
+        private DesktopAcrylicController? _controller;
+        private SystemBackdropConfiguration? _configuration;
+
+        public FlyoutDesktopAcrylicBackdrop(bool isLight) => _isLight = isLight;
+
+        protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
+        {
+            base.OnTargetConnected(connectedTarget, xamlRoot);
+            if (!DesktopAcrylicController.IsSupported()) return;
+
+            _controller?.Dispose();
+            _configuration = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot);
+            _configuration.IsInputActive = true;
+            _configuration.Theme = _isLight ? SystemBackdropTheme.Light : SystemBackdropTheme.Dark;
+
+            _controller = new DesktopAcrylicController
+            {
+                Kind = DesktopAcrylicKind.Thin,
+                TintColor = _isLight
+                    ? Windows.UI.Color.FromArgb(255, 248, 248, 252)
+                    : Windows.UI.Color.FromArgb(255, 26, 26, 32),
+                TintOpacity = 0.0f,
+                LuminosityOpacity = _isLight ? 0.68f : 0.62f,
+                FallbackColor = _isLight
+                    ? Windows.UI.Color.FromArgb(255, 243, 243, 246)
+                    : Windows.UI.Color.FromArgb(255, 32, 32, 38)
+            };
+            _controller.AddSystemBackdropTarget(connectedTarget);
+            _controller.SetSystemBackdropConfiguration(_configuration);
+        }
+
+        protected override void OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
+        {
+            if (_configuration is null) return;
+            base.OnDefaultSystemBackdropConfigurationChanged(target, xamlRoot);
+            _configuration.IsInputActive = true;
+            _configuration.Theme = _isLight ? SystemBackdropTheme.Light : SystemBackdropTheme.Dark;
+        }
+
+        protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
+        {
+            base.OnTargetDisconnected(disconnectedTarget);
+            _controller?.RemoveSystemBackdropTarget(disconnectedTarget);
+            _controller?.Dispose();
+            _controller = null;
+            _configuration = null;
+        }
+    }
+
+    private static Button BuildNewAddedFlyoutButton(IReadOnlyList<SimpleGameBadgeDto> games, Action<string> openGame)
+    {
+        var listPanel = Stack(4);
+        var scroller = new ScrollViewer
+        {
+            MaxHeight = 360,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = listPanel
+        };
+        var flyoutRoot = Stack(10,
+            Pair(Line("本月新入库作品", 13, Primary, true), Line($"共 {games.Count} 部", 11.5, Muted)),
+            scroller);
+        flyoutRoot.Width = 300;
+        flyoutRoot.RequestedTheme = CurrentTheme;
+        bool isLight = CurrentTheme == ElementTheme.Light;
+        bool supportsAcrylic = DesktopAcrylicController.IsSupported();
+        Brush presenterBg = supportsAcrylic
+            ? new SolidColorBrush(Microsoft.UI.Colors.Transparent)
+            : new SolidColorBrush(isLight ? Windows.UI.Color.FromArgb(255, 243, 243, 246) : Windows.UI.Color.FromArgb(255, 32, 32, 38));
+        var presenterStyle = new Style(typeof(FlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.RequestedThemeProperty, CurrentTheme));
+        presenterStyle.Setters.Add(new Setter(Control.BackgroundProperty, presenterBg));
+        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(14, 12, 14, 12)));
+        presenterStyle.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(8)));
+        presenterStyle.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(
+            isLight ? Windows.UI.Color.FromArgb(22, 0, 0, 0) : Windows.UI.Color.FromArgb(18, 255, 255, 255))));
+        presenterStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        presenterStyle.Setters.Add(new Setter(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));
+        presenterStyle.Setters.Add(new Setter(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));
+        var flyout = new Flyout
+        {
+            Content = flyoutRoot,
+            Placement = FlyoutPlacementMode.TopEdgeAlignedRight,
+            ShouldConstrainToRootBounds = false,
+            FlyoutPresenterStyle = presenterStyle
+        };
+        if (supportsAcrylic)
+        {
+            flyout.SystemBackdrop = new FlyoutDesktopAcrylicBackdrop(isLight);
+        }
+        bool populated = false;
+        flyout.Opening += (_, _) =>
+        {
+            if (populated) return;
+            populated = true;
+            foreach (var game in games)
+            {
+                var row = Pair(Cover(game.CoverUrl, 28, 38),
+                    Stack(2, Line(game.Title, 12.5, Primary, true), Line(game.DateText, 11, Muted)), 0, 1, 10);
+                var item = GameButton(row, game.Id, $"点击查看《{game.Title}》详情", id =>
+                {
+                    flyout.Hide();
+                    openGame(id);
+                });
+                item.Padding = new Thickness(6, 5, 6, 5);
+                listPanel.Children.Add(item);
+            }
+        };
+        var chevron = new FontIcon { Glyph = "\uE76C", FontSize = 9, Foreground = GetBrush(null, Muted), VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button
+        {
+            Content = Row(4, Line($"查看全部 {games.Count} 部", 11.5, Secondary), chevron),
+            Background = GetBrush(null, Surface),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(8, 3, 6, 3),
+            CornerRadius = new CornerRadius(12),
+            VerticalAlignment = VerticalAlignment.Center,
+            Flyout = flyout
+        };
+        ToolTipService.SetToolTip(button, $"查看本月全部 {games.Count} 部新入库作品");
+        return button;
     }
 }

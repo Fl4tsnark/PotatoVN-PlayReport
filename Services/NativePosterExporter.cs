@@ -106,6 +106,27 @@ internal static class NativePosterExporter
         return bitmap;
     }
 
+    private static string? _cachedWallpaperPath;
+    private static DateTime _cachedWallpaperWriteUtc;
+    private static BitmapImage? _cachedWallpaperBitmap;
+
+    private static async Task<BitmapImage> GetOrLoadWallpaperAmbientImageAsync(string path)
+    {
+        DateTime writeUtc = DateTime.MinValue;
+        try { writeUtc = File.GetLastWriteTimeUtc(path); } catch (Exception) { }
+        if (_cachedWallpaperBitmap is not null &&
+            string.Equals(_cachedWallpaperPath, path, StringComparison.OrdinalIgnoreCase) &&
+            _cachedWallpaperWriteUtc == writeUtc)
+        {
+            return _cachedWallpaperBitmap;
+        }
+        var bitmap = await LoadWallpaperAmbientImageAsync(path);
+        _cachedWallpaperPath = path;
+        _cachedWallpaperWriteUtc = writeUtc;
+        _cachedWallpaperBitmap = bitmap;
+        return bitmap;
+    }
+
     private sealed record Backdrop(UIElement Layer, bool Custom);
 
     private static async Task<Backdrop?> ResolveBackdropAsync(IPotatoVnApi? hostApi)
@@ -128,7 +149,7 @@ internal static class NativePosterExporter
             bool hasSystemBackdrop = hostApi?.GetMainWindow()?.SystemBackdrop is not null;
             if (hasSystemBackdrop && await Task.Run(WallpaperPath) is { } path)
             {
-                var wallpaper = await LoadWallpaperAmbientImageAsync(path);
+                var wallpaper = await GetOrLoadWallpaperAmbientImageAsync(path);
                 var brush = new ImageBrush
                 {
                     ImageSource = wallpaper, Stretch = Stretch.UniformToFill,
