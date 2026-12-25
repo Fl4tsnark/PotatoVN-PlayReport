@@ -1,6 +1,7 @@
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using PotatoVN.PlayReport.Models;
 using static PotatoVN.PlayReport.UI.Native.NativeTheme;
 using static PotatoVN.PlayReport.UI.Native.NativeUiFactory;
@@ -12,44 +13,40 @@ internal static class NativeMonthView
     public static UIElement Build(PeriodViewPayloadDto payload, bool expanded, Action onToggleExpand, Action<string> openGame,
         Action<string, string> navigatePeriod, string chartStyle, Action<string> changeStyle, bool forExport = false)
     {
-        var ranking = NativeHonorHall.BuildHonorHallCard(payload, "本月游玩排行", forExport ? "按当月实际投入时长排序" : "按当月实际投入时长排序，点击任意作品可直达详情页",
-            $"本月共 {payload.Games.Count} 部", "01 本月最常玩", "占全月", expanded, onToggleExpand, openGame, forExport);
+        var ranking = NativeHonorHall.BuildHonorHallCard(payload, "本月游玩排行",
+            $"本月共 {payload.Games.Count} 部", "01 本月最常玩", "占本月", expanded, onToggleExpand, openGame, forExport);
         var rhythm = Split(BuildRhythm(payload, navigatePeriod, forExport), NativeHonorHall.BuildAppreciationCard(payload, false, openGame, forExport));
         return Stack(14, BuildFootprint(payload, chartStyle, changeStyle, forExport), ranking, rhythm, NativeHonorHall.BuildPeriodPortraitCard(payload, "本月"));
     }
 
     private static Border BuildFootprint(PeriodViewPayloadDto payload, string chartStyle, Action<string> changeStyle, bool forExport)
     {
-        ToggleButton Toggle(string label, string style)
+        Button Segment(string label, string style)
         {
             bool selected = style == chartStyle;
-            var button = new ToggleButton
+            var button = StyleSubtleButton(new Button
             {
-                Content = label, FontSize = 12, IsChecked = selected, Padding = new Thickness(10, 5, 10, 5),
-                BorderBrush = GetBrush(null, selected ? "AccentFillColorDefaultBrush" : Stroke)
-            };
-            button.Click += (_, _) =>
+                Content = label, FontSize = 12, Padding = new Thickness(10, 5, 10, 5),
+                FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal,
+                Foreground = GetBrush(null, selected ? Primary : Secondary)
+            });
+            if (selected)
             {
-                if (selected) button.IsChecked = true;
-                else changeStyle(style);
-            };
+                var activeBg = GetBrush(null, "SubtleFillColorSecondaryBrush");
+                button.Background = activeBg;
+                button.Resources["ButtonBackground"] = activeBg;
+            }
+            button.Click += (_, _) => { if (!selected) changeStyle(style); };
             return button;
         }
         bool calendar = chartStyle == "calendar";
-        UIElement controls = forExport ? Pill(calendar ? "月历热力图" : "每日柱状图") : Row(4, Toggle("每日柱状图", "bars"), Toggle("月历热力图", "calendar"));
-        var header = CardHeader("当月每日足迹", $"全月 {payload.Days.Count} 天每日投入走势与节奏分布", rightControl: controls);
-        var peak = payload.Days.Where(day => !day.IsFuture).MaxBy(day => day.TotalMinutes);
-        string summary = peak is null ? "本月暂无游玩记录"
-            : $"单日峰值 {payload.Anchor[5..]}.{peak.DayOfMonth:00} {NativeCharts.Weekdays[peak.WeekdayIndex]}（{FormatInlineDuration(peak.TotalMinutes)}）· 本月活跃 {payload.Kpi.ActiveDays} / {payload.Kpi.ElapsedCalendarDays} 天";
+        UIElement controls = forExport
+            ? Pill(calendar ? "月历热力图" : "每日柱状图")
+            : Row(4, Segment("每日柱状图", "bars"), Segment("月历热力图", "calendar"));
+        var header = CardHeader("当月每日足迹", "本月每日投入走势与节奏分布", rightControl: controls);
         var stage = new Grid { Height = NativeCharts.MonthStageHeight };
         stage.Children.Add(calendar ? NativeCharts.BuildMonthCalendarHeatmap(payload.Days) : NativeCharts.DailyChart(payload.Days, true));
-        var legend = NativeCharts.BuildHeatLegend();
-        legend.Opacity = calendar ? 1 : 0;
-        legend.IsHitTestVisible = false;
-        var hint = Line(calendar ? "悬停日期查看当日明细" : "悬停柱体查看当日明细", 11, Muted);
-        if (forExport) hint.Visibility = Visibility.Collapsed;
-        var footer = Pair(Pair(Dot(AccentBrushWithOpacity(1)), Text(summary, 12, Secondary), 0, 1), Row(10, legend, hint));
-        return Card(Stack(13, header, stage, footer));
+        return Card(Stack(13, header, stage));
     }
 
     private static Border BuildRhythm(PeriodViewPayloadDto payload, Action<string, string> navigatePeriod, bool forExport)
@@ -66,7 +63,8 @@ internal static class NativeMonthView
         var weekdayChart = Stack(9, Pair(Line("周一至周日习惯分布", 12, Primary, true), Line("按星期汇总", 11, Muted)), NativeCharts.WeekdayChart(payload));
         var chartsSplit = Split(weekChart, weekdayChart, 1, 1, 420);
         chartsSplit.ColumnSpacing = 20;
-        return Card(Stack(14, CardHeader("月内节奏与星期习惯", $"W1–W{weeks.Length} 周推进走势{(forExport ? "" : "（点击周柱跳转周报）")}与周一至周日分布对比"),
-            chartsSplit, RhythmStrip(payload.RhythmComment)));
+        chartsSplit.VerticalAlignment = VerticalAlignment.Center;
+        return FillCard(CardHeader("月内节奏与星期习惯", $"W1–W{weeks.Length} 周推进走势{(forExport ? "" : "（点击周柱跳转周报）")}与周一至周日分布对比"),
+            chartsSplit, 14, RhythmStrip(payload.RhythmComment));
     }
 }

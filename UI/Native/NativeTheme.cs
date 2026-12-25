@@ -142,6 +142,7 @@ internal static class NativeTheme
     {
         double percent = ratio * 100;
         if (percent <= 0) return "0%";
+        if (percent >= 99.5 && ratio < 0.9995) return Math.Min(99.9, percent).ToString("0.0", CultureInfo.InvariantCulture) + "%";
         return percent.ToString(percent >= 10 ? "0" : "0.0", CultureInfo.InvariantCulture) + "%";
     }
 

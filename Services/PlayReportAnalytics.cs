@@ -161,9 +161,11 @@ public static class PlayReportAnalytics
 
         var core = AggregateRange(games, monday, sunday, prevMonday, prevSunday, today, coverUrlBuilder, headerUrlBuilder);
 
-        string title = $"{monday.Month} 月 {monday.Day} 日 – {sunday.Month} 月 {sunday.Day} 日";
-        int isoWeek = ISOWeek.GetWeekOfYear(monday.ToDateTime(TimeOnly.MinValue));
-        string subtitle = $"{monday.Year} 年第 {isoWeek} 周 · 周一至周日" + (isCurrent ? " · 本周进行中" : "");
+        var mondayDateTime = monday.ToDateTime(TimeOnly.MinValue);
+        int isoYear = ISOWeek.GetYear(mondayDateTime);
+        int isoWeek = ISOWeek.GetWeekOfYear(mondayDateTime);
+        string title = $"{isoYear} 年第 {isoWeek} 周";
+        string subtitle = $"{monday:yyyy.MM.dd} — {sunday:yyyy.MM.dd}";
 
         var peakDay = core.Days.OrderByDescending(d => d.TotalMinutes).FirstOrDefault();
         string headline = BuildWeekHeadline(core, peakDay, isCurrent);
@@ -233,8 +235,8 @@ public static class PlayReportAnalytics
 
         string title = $"{year} 年 {month} 月";
         string subtitle = isCurrent
-            ? $"{start:yyyy.MM.dd} — {today:yyyy.MM.dd} · 本月已过 {core.Kpi.ElapsedCalendarDays} / {daysInMonth} 天"
-            : $"{start:yyyy.MM.dd} — {end:yyyy.MM.dd} · 全月 {daysInMonth} 天";
+            ? $"{start:yyyy.MM.dd} — {today:yyyy.MM.dd}"
+            : $"{start:yyyy.MM.dd} — {end:yyyy.MM.dd}";
 
         string headline = BuildMonthHeadline(month, core, isCurrent);
         string rhythm = BuildMonthRhythmComment(core, monthWeeks);
@@ -288,10 +290,10 @@ public static class PlayReportAnalytics
         var months = BuildYearMonths(games, year);
         var milestones = BuildAnnualMilestones(core, months);
 
-        string title = $"{year} 年度游玩年鉴";
+        string title = $"{year} 年";
         string subtitle = isCurrent
-            ? $"截至 {today.Month} 月 {today.Day} 日 · 年度进行中（已度过 {core.Kpi.ElapsedCalendarDays} 天）"
-            : $"{year}.01.01 — {year}.12.31 · 完整自然年";
+            ? $"{year}.01.01 — {today:yyyy.MM.dd}"
+            : $"{year}.01.01 — {year}.12.31";
 
         string headline = BuildYearHeadline(year, core, months, isCurrent);
         string rhythm = BuildYearRhythmComment(core, months, milestones);
@@ -688,8 +690,8 @@ public static class PlayReportAnalytics
         };
 
         string subtitle = anchorEarliest.HasValue
-            ? $"{anchorEarliest.Value:yyyy.MM.dd} — {today:yyyy.MM.dd} · {spanYearsText} · 共收录 {games.Count} 部作品"
-            : $"全库累计档案 · 共收录 {games.Count} 部作品";
+            ? $"{anchorEarliest.Value:yyyy.MM.dd} — {today:yyyy.MM.dd}"
+            : "全库累计";
 
         string headline = BuildOverviewHeadline(totalMinutes, rankedGames, completedAllTimeCount, activeYearsCount, useYearlyTimeline ? (spanMaxYear - spanMinYear + 1) : activeYearsCount);
         string rhythm = BuildOverviewRhythmComment(weekdays, studios, tags, bestStreak, totalMinutes);
@@ -698,7 +700,7 @@ public static class PlayReportAnalytics
         {
             Mode = "overview",
             Anchor = "all",
-            PeriodTitle = "全时段游玩总览",
+            PeriodTitle = "总览",
             PeriodSubtitle = subtitle,
             IsCurrentPeriod = true,
             PrevAnchor = string.Empty,

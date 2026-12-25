@@ -1,6 +1,9 @@
+using Microsoft.UI.Composition;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using PotatoVN.PlayReport.Models;
@@ -89,16 +92,38 @@ internal static class NativeUiFactory
         return grid;
     }
 
-    public static Grid Tiles(int count, double spacing, params FrameworkElement[] items)
+    public static Grid Tiles(int count, double spacing, params FrameworkElement[] items) =>
+        BuildTiles(count, spacing, false, items);
+
+    public static Grid EqualTiles(int count, double spacing, params FrameworkElement[] items) =>
+        BuildTiles(count, spacing, true, items);
+
+    private static Grid BuildTiles(int count, double spacing, bool stretchRows, FrameworkElement[] items)
     {
         var grid = Columns(spacing, Enumerable.Repeat(1d, count).ToArray());
         grid.RowSpacing = spacing;
+        var rowHeight = stretchRows ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         for (int index = 0; index < items.Length; index++)
         {
-            if (index % count == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            if (index % count == 0) grid.RowDefinitions.Add(new RowDefinition { Height = rowHeight });
             Place(grid, items[index], index % count, index / count);
         }
         return grid;
+    }
+
+    public static Border FillCard(FrameworkElement header, FrameworkElement body, double spacing = 12, FrameworkElement? footer = null)
+    {
+        var grid = new Grid { RowSpacing = spacing };
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Place(grid, header, 0, 0);
+        Place(grid, body, 0, 1);
+        if (footer is not null)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Place(grid, footer, 0, 2);
+        }
+        return Card(grid);
     }
 
     public static Border Card(UIElement content, bool inner = false) => new()
@@ -115,7 +140,9 @@ internal static class NativeUiFactory
         main.TextTrimming = TextTrimming.CharacterEllipsis;
         var content = Stack(5, Text(title, 12, Secondary), main);
         if (!string.IsNullOrWhiteSpace(detail)) content.Children.Add(Line(detail, 11.5, Muted));
+        content.VerticalAlignment = VerticalAlignment.Center;
         var card = Card(content, true);
+        card.VerticalAlignment = VerticalAlignment.Stretch;
         ToolTipService.SetToolTip(card, detail is null ? value : $"{value}\n{detail}");
         return card;
     }
@@ -131,6 +158,7 @@ internal static class NativeUiFactory
     public static Grid CardHeader(string title, string? subtitle = null, string? rightBadge = null, UIElement? rightControl = null)
     {
         var labels = Stack(3, Text(title, 15, Primary, FontWeights.SemiBold));
+        labels.VerticalAlignment = VerticalAlignment.Center;
         if (!string.IsNullOrWhiteSpace(subtitle)) labels.Children.Add(Text(subtitle, 12, Secondary));
         if (rightControl is null && rightBadge is not null) rightControl = Pill(rightBadge);
         return rightControl is null ? new Grid { Children = { labels } } : Pair(labels, new Border { Child = rightControl });
@@ -144,8 +172,12 @@ internal static class NativeUiFactory
         return text;
     }
 
-    private static Border Kpi(string title, string badge, string number, string unit, string detail) =>
-        Card(Stack(7, Pair(Text(title, 12, Secondary), Pill(badge), spacing: 4), Metric(number, unit), Text(detail, 11.5, Muted)));
+    private static Border Kpi(string title, string badge, string number, string unit, string detail)
+    {
+        var metric = Metric(number, unit);
+        metric.VerticalAlignment = VerticalAlignment.Center;
+        return FillCard(Pair(Text(title, 12, Secondary), Pill(badge), spacing: 4), metric, 7, Text(detail, 11.5, Muted));
+    }
 
     public static Grid BuildKpiStrip(PeriodViewPayloadDto payload)
     {
@@ -172,17 +204,17 @@ internal static class NativeUiFactory
         int played = overview?.PlayedGamesCount ?? stats.PlayedGamesCount;
         double rate = Math.Round(100d * stats.ActiveDays / Math.Max(1, stats.ElapsedCalendarDays), MidpointRounding.AwayFromZero);
         string streak = stats.LongestStreakDays > 0
-            ? lifetime ? $"最长区间：{stats.StreakRangeText}" : $"连续打卡区间：{CompactDate(stats.StreakRangeText)}"
+            ? $"连续打卡区间：{CompactDate(stats.StreakRangeText)}"
             : lifetime ? "暂无连续打卡记录" : "本期暂无连续打卡记录";
         string gamesDetail = lifetime
             ? $"全库共 {overview?.TotalLibraryGames ?? stats.NewAddedCount} 部 · 玩过占比 {(played > 0 ? 100d * completed / played : 0):0}%"
             : $"本期新入库 {stats.NewAddedCount} 部作品";
         string delta = string.IsNullOrWhiteSpace(stats.DeltaText) ? "持平" : stats.DeltaText;
-        var totals = Pair(Kpi(lifetime ? "生涯总时长" : "总游玩时长", lifetime ? overview?.SpanYearsText ?? "生涯累计" : delta, total.Num, total.Unit, totalDetail),
+        var totals = Pair(Kpi("总游玩时长", lifetime ? overview?.SpanYearsText ?? "累计" : delta, total.Num, total.Unit, totalDetail),
             Kpi("活跃日均时长", "真实强度", average.Num, $"{average.Unit} / 活跃日", averageDetail), 1, 1, 12);
-        var counts = Pair(Kpi(lifetime ? "累计活跃与连推" : "活跃与连续打卡", $"最长连续 {stats.LongestStreakDays} 天", stats.ActiveDays.ToString(),
+        var counts = Pair(Kpi("活跃与连续打卡", $"最长连续 {stats.LongestStreakDays} 天", stats.ActiveDays.ToString(),
                 lifetime && rate == 0 ? "天活跃" : $"天活跃 ({rate}%)", streak),
-            Kpi(lifetime ? "全库游玩统计" : "游玩作品统计", $"玩过 {completed} 部", played.ToString(), "部", gamesDetail), 1, 1, 12);
+            Kpi("游玩作品统计", $"玩过 {completed} 部", played.ToString(), "部", gamesDetail), 1, 1, 12);
         return Split(totals, counts, 1, 1, 900);
     }
 
@@ -202,7 +234,11 @@ internal static class NativeUiFactory
             : SubCard("活跃年份跨度", $"{overview.ActiveYearsCount} 个年份");
         var studio = SubCard(period + "最常相伴会社", payload.Studios.FirstOrDefault()?.Name ?? "—");
         string tags = string.Join(" · ", payload.Tags.Take(3).Select(tag => tag.Name));
-        var signatures = Stack(8, Tiles(2, 8, span, studio), SubCard(period + "核心题材印记", tags.Length > 0 ? tags : "视觉小说 · 故事叙事"));
+        var signatures = new Grid { RowSpacing = 8 };
+        signatures.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        signatures.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Place(signatures, EqualTiles(2, 8, span, studio), 0, 0);
+        Place(signatures, SubCard(period + "核心题材印记", tags.Length > 0 ? tags : "视觉小说 · 故事叙事"), 0, 1);
         return Card(Split(intro, signatures));
     }
 
@@ -268,6 +304,22 @@ internal static class NativeUiFactory
         };
     }
 
+    public static Button StyleSubtleButton(Button button, double cornerRadius = 6)
+    {
+        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        button.Background = transparent;
+        button.BorderBrush = transparent;
+        button.BorderThickness = new Thickness(0);
+        button.CornerRadius = new CornerRadius(cornerRadius);
+        button.Resources["ButtonBackground"] = transparent;
+        button.Resources["ButtonBackgroundDisabled"] = transparent;
+        button.Resources["ButtonBorderBrush"] = transparent;
+        button.Resources["ButtonBorderBrushPointerOver"] = transparent;
+        button.Resources["ButtonBorderBrushPressed"] = transparent;
+        button.Resources["ButtonBorderBrushDisabled"] = transparent;
+        return button;
+    }
+
     public static Button ActionButton(string label, string glyph, string? styleKey = null)
     {
         var button = new Button
@@ -277,7 +329,92 @@ internal static class NativeUiFactory
         };
         if (styleKey is not null && Application.Current.Resources.TryGetValue(styleKey, out var resource) && resource is Style style)
             button.Style = style;
+        else if (styleKey is null)
+            StyleSubtleButton(button);
         return button;
+    }
+
+    public static Flyout CreateAcrylicFlyout(UIElement content, FlyoutPlacementMode placement, Thickness? padding = null)
+    {
+        bool isLight = CurrentTheme == ElementTheme.Light;
+        bool supportsAcrylic = DesktopAcrylicController.IsSupported();
+        Brush presenterBg = supportsAcrylic
+            ? new SolidColorBrush(Microsoft.UI.Colors.Transparent)
+            : new SolidColorBrush(isLight ? Windows.UI.Color.FromArgb(255, 243, 243, 246) : Windows.UI.Color.FromArgb(255, 32, 32, 38));
+        var presenterStyle = new Style(typeof(FlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.RequestedThemeProperty, CurrentTheme));
+        presenterStyle.Setters.Add(new Setter(Control.BackgroundProperty, presenterBg));
+        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, padding ?? new Thickness(14, 12, 14, 12)));
+        presenterStyle.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(8)));
+        presenterStyle.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(
+            isLight ? Windows.UI.Color.FromArgb(22, 0, 0, 0) : Windows.UI.Color.FromArgb(18, 255, 255, 255))));
+        presenterStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        presenterStyle.Setters.Add(new Setter(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));
+        presenterStyle.Setters.Add(new Setter(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));
+        var flyout = new Flyout
+        {
+            Content = content,
+            Placement = placement,
+            ShouldConstrainToRootBounds = false,
+            FlyoutPresenterStyle = presenterStyle
+        };
+        if (supportsAcrylic)
+        {
+            flyout.SystemBackdrop = new FlyoutDesktopAcrylicBackdrop(isLight);
+        }
+        return flyout;
+    }
+
+    private sealed class FlyoutDesktopAcrylicBackdrop : SystemBackdrop
+    {
+        private readonly bool _isLight;
+        private DesktopAcrylicController? _controller;
+        private SystemBackdropConfiguration? _configuration;
+
+        public FlyoutDesktopAcrylicBackdrop(bool isLight) => _isLight = isLight;
+
+        protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
+        {
+            base.OnTargetConnected(connectedTarget, xamlRoot);
+            if (!DesktopAcrylicController.IsSupported()) return;
+
+            _controller?.Dispose();
+            _configuration = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot);
+            _configuration.IsInputActive = true;
+            _configuration.Theme = _isLight ? SystemBackdropTheme.Light : SystemBackdropTheme.Dark;
+
+            _controller = new DesktopAcrylicController
+            {
+                Kind = DesktopAcrylicKind.Thin,
+                TintColor = _isLight
+                    ? Windows.UI.Color.FromArgb(255, 248, 248, 252)
+                    : Windows.UI.Color.FromArgb(255, 26, 26, 32),
+                TintOpacity = 0.0f,
+                LuminosityOpacity = _isLight ? 0.68f : 0.62f,
+                FallbackColor = _isLight
+                    ? Windows.UI.Color.FromArgb(255, 243, 243, 246)
+                    : Windows.UI.Color.FromArgb(255, 32, 32, 38)
+            };
+            _controller.AddSystemBackdropTarget(connectedTarget);
+            _controller.SetSystemBackdropConfiguration(_configuration);
+        }
+
+        protected override void OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
+        {
+            if (_configuration is null) return;
+            base.OnDefaultSystemBackdropConfigurationChanged(target, xamlRoot);
+            _configuration.IsInputActive = true;
+            _configuration.Theme = _isLight ? SystemBackdropTheme.Light : SystemBackdropTheme.Dark;
+        }
+
+        protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
+        {
+            base.OnTargetDisconnected(disconnectedTarget);
+            _controller?.RemoveSystemBackdropTarget(disconnectedTarget);
+            _controller?.Dispose();
+            _controller = null;
+            _configuration = null;
+        }
     }
 
     public static Panel Wrap(IEnumerable<UIElement> items, int maxRows = 0, Action<int>? onVisibleCountChanged = null)

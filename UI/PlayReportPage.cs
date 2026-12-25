@@ -5,6 +5,8 @@ using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using GalgameManager.WinApp.Base.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using PotatoVN.PlayReport.Models;
 using PotatoVN.PlayReport.Services;
 using PotatoVN.PlayReport.UI.Native;
@@ -19,6 +21,7 @@ public sealed class PlayReportPage : Page
     private readonly Grid _root;
     private readonly SelectorBar _selectorBar;
     private readonly Grid _periodStrip;
+    private readonly Button _periodPickerButton;
     private readonly TextBlock _periodTitle;
     private readonly TextBlock _periodSubtitle;
     private readonly Button _previousButton;
@@ -41,6 +44,7 @@ public sealed class PlayReportPage : Page
     private string _currentAnchor = string.Empty;
     private string _monthChartStyle = "bars";
     private bool _expandedRanking;
+    private string? _earliestPlayDate;
     private string? _latestPlayDate;
     private bool _isLoaded;
     private bool _disposed;
@@ -62,7 +66,7 @@ public sealed class PlayReportPage : Page
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _selectorBar = CreateSelectorBar();
         header.Children.Add(_selectorBar);
-        _exportButton = NativeUiFactory.ActionButton("导出长图", "\uE896", "AccentButtonStyle");
+        _exportButton = NativeUiFactory.ActionButton("导出长图", "\uE896");
         _exportButton.VerticalAlignment = VerticalAlignment.Center;
         _exportButton.IsEnabled = false;
         _exportButton.Click += OnExportClick;
@@ -70,7 +74,7 @@ public sealed class PlayReportPage : Page
         header.Children.Add(_exportButton);
         NativeUiFactory.Place(_root, header, 0);
 
-        (_periodStrip, _periodTitle, _periodSubtitle, _previousButton, _nextButton, _todayButton) = CreatePeriodStrip();
+        (_periodStrip, _periodPickerButton, _periodTitle, _periodSubtitle, _previousButton, _nextButton, _todayButton) = CreatePeriodStrip();
         NativeUiFactory.Place(header, _periodStrip, 1);
         header.SizeChanged += (_, args) =>
         {
@@ -105,6 +109,7 @@ public sealed class PlayReportPage : Page
         _root.Children.Add(_exportStageCanvas);
         Content = _root;
         _selectorBar.SelectionChanged += OnSelectionChanged;
+        _periodPickerButton.Click += OnPeriodPickerClick;
         _previousButton.Click += (_, _) => NavigatePeriod(_currentMode, _lastPayload?.PrevAnchor);
         _nextButton.Click += (_, _) => NavigatePeriod(_currentMode, _lastPayload?.NextAnchor);
         _todayButton.Click += (_, _) => NavigatePeriod(_currentMode, null);
@@ -135,7 +140,7 @@ public sealed class PlayReportPage : Page
         return selector;
     }
 
-    private static (Grid Strip, TextBlock Title, TextBlock Subtitle, Button Previous, Button Next, Button Today) CreatePeriodStrip()
+    private static (Grid Strip, Button PickerButton, TextBlock Title, TextBlock Subtitle, Button Previous, Button Next, Button Today) CreatePeriodStrip()
     {
         var strip = new Grid
         {
@@ -146,40 +151,49 @@ public sealed class PlayReportPage : Page
             Visibility = Visibility.Collapsed
         };
         strip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        strip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        strip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(184) });
         strip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         strip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        static Button Arrow(string glyph) => new()
+        static Button IconButton(string glyph) => NativeUiFactory.StyleSubtleButton(new Button
         {
             Content = new FontIcon { Glyph = glyph, FontSize = 12 }, MinWidth = 32,
             Padding = new Thickness(8, 6, 8, 6), VerticalAlignment = VerticalAlignment.Center
-        };
-        var previous = Arrow("\uE76B");
-        var next = Arrow("\uE76C");
-        var labels = new StackPanel
-        {
-            Spacing = 1,
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
+        });
+        var previous = IconButton("\uE76B");
+        var next = IconButton("\uE76C");
         var title = NativeUiFactory.Line(string.Empty, 14, NativeUiFactory.Primary, true);
         title.HorizontalAlignment = HorizontalAlignment.Stretch;
         title.TextAlignment = TextAlignment.Center;
         var subtitle = NativeUiFactory.Line(string.Empty, 11);
         subtitle.HorizontalAlignment = HorizontalAlignment.Stretch;
         subtitle.TextAlignment = TextAlignment.Center;
+        var labels = new StackPanel
+        {
+            Spacing = 1,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
         labels.Children.Add(title);
         labels.Children.Add(subtitle);
-        var today = new Button { Content = "回到本周", VerticalAlignment = VerticalAlignment.Center };
+        var pickerButton = NativeUiFactory.StyleSubtleButton(new Button
+        {
+            Content = labels,
+            Padding = new Thickness(10, 4, 10, 4),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        ToolTipService.SetToolTip(pickerButton, "点击选择日期快速跳转");
+        var today = IconButton("\uE72C");
         Grid.SetColumn(previous, 0);
-        Grid.SetColumn(labels, 1);
+        Grid.SetColumn(pickerButton, 1);
         Grid.SetColumn(next, 2);
         Grid.SetColumn(today, 3);
         strip.Children.Add(previous);
-        strip.Children.Add(labels);
+        strip.Children.Add(pickerButton);
         strip.Children.Add(next);
         strip.Children.Add(today);
-        return (strip, title, subtitle, previous, next, today);
+        return (strip, pickerButton, title, subtitle, previous, next, today);
     }
 
     private async void OnPageLoaded(object sender, RoutedEventArgs e)
@@ -248,6 +262,8 @@ public sealed class PlayReportPage : Page
             ? ActualTheme
             : _windowRootElement.ActualTheme;
         NativeTheme.SetCurrentTheme(theme);
+        _periodTitle.Foreground = NativeTheme.GetBrush(this, NativeUiFactory.Primary);
+        _periodSubtitle.Foreground = NativeTheme.GetBrush(this, NativeUiFactory.Secondary);
     }
 
     private void OnSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
@@ -345,6 +361,7 @@ public sealed class PlayReportPage : Page
 
         bool changed = _lastPayload?.Mode != payload.Mode || _lastPayload.Anchor != payload.Anchor;
         if (changed) _expandedRanking = false;
+        _earliestPlayDate = dataset.LibrarySummary.EarliestPlayDate;
         _latestPlayDate = dataset.LibrarySummary.LatestPlayDate;
         _lastPayload = payload;
         _currentMode = payload.Mode;
@@ -393,14 +410,59 @@ public sealed class PlayReportPage : Page
     private void UpdatePeriodStrip(PeriodViewPayloadDto payload)
     {
         bool isPeriodView = payload.Mode != "overview";
-        _periodStrip.Visibility = isPeriodView ? Visibility.Visible : Visibility.Collapsed;
-        if (!isPeriodView) return;
+        _periodStrip.Visibility = Visibility.Visible;
         _periodTitle.Text = payload.PeriodTitle;
         _periodSubtitle.Text = payload.PeriodSubtitle;
+        _periodPickerButton.IsHitTestVisible = isPeriodView;
+        _periodPickerButton.IsTabStop = isPeriodView;
+        if (!isPeriodView)
+        {
+            _previousButton.IsEnabled = false;
+            _nextButton.IsEnabled = false;
+            _todayButton.IsEnabled = false;
+            ToolTipService.SetToolTip(_previousButton, null);
+            ToolTipService.SetToolTip(_nextButton, null);
+            ToolTipService.SetToolTip(_todayButton, null);
+            ToolTipService.SetToolTip(_periodPickerButton, null);
+            return;
+        }
         _previousButton.IsEnabled = !string.IsNullOrWhiteSpace(payload.PrevAnchor);
         _nextButton.IsEnabled = payload.CanGoNext;
-        _todayButton.Content = payload.Mode switch { "week" => "回到本周", "year" => "回到今年", _ => "回到本月" };
-        _todayButton.Visibility = payload.IsCurrentPeriod ? Visibility.Collapsed : Visibility.Visible;
+        string prevTip = payload.Mode switch { "week" => "上一周", "year" => "上一年", _ => "上一月" };
+        string nextTip = payload.Mode switch { "week" => "下一周", "year" => "下一年", _ => "下一月" };
+        string todayTip = payload.Mode switch { "week" => "回到本周", "year" => "回到今年", _ => "回到本月" };
+        ToolTipService.SetToolTip(_previousButton, prevTip);
+        ToolTipService.SetToolTip(_nextButton, nextTip);
+        ToolTipService.SetToolTip(_todayButton, todayTip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_todayButton, todayTip);
+        _todayButton.IsEnabled = !payload.IsCurrentPeriod;
+        ToolTipService.SetToolTip(_periodPickerButton, payload.Mode switch
+        {
+            "week" => "点击打开日历按周跳转",
+            "year" => "点击打开日历选择年份",
+            _ => "点击打开日历选择月份"
+        });
+    }
+
+    private void OnPeriodPickerClick(object sender, RoutedEventArgs args)
+    {
+        if (_lastPayload is not { } payload || payload.Mode == "overview") return;
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        DateOnly current = ParseAnchorDate(payload.Mode, payload.Anchor, payload.IsCurrentPeriod, today);
+        int minYear = Math.Min(today.Year - 10, current.Year);
+        if (_earliestPlayDate is { Length: >= 4 } earliest && int.TryParse(earliest[..4], out int earliestYear))
+            minYear = Math.Min(minYear, earliestYear);
+
+        NativePeriodPickerFlyout.Show(_periodPickerButton, payload.Mode, current, today, minYear, _cachedSnapshots, NavigatePeriod);
+    }
+
+    private static DateOnly ParseAnchorDate(string mode, string anchor, bool isCurrentPeriod, DateOnly today)
+    {
+        if (isCurrentPeriod) return today;
+        if (mode == "week" && DateOnly.TryParse(anchor, out var weekStart)) return weekStart;
+        if (mode == "month" && DateOnly.TryParse(anchor + "-01", out var monthStart)) return monthStart;
+        if (mode == "year" && int.TryParse(anchor, out int year) && year is >= 1900 and <= 2100) return new DateOnly(year, 1, 1);
+        return today;
     }
 
     private void NavigatePeriod(string mode, string? anchor)

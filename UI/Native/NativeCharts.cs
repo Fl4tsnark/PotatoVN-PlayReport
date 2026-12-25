@@ -8,11 +8,12 @@ using static PotatoVN.PlayReport.UI.Native.NativeUiFactory;
 namespace PotatoVN.PlayReport.UI.Native;
 
 internal sealed record NativeBarColumn(string Label, int TotalMinutes, bool IsPeak, string TooltipText,
-    string? DrillMode = null, string? DrillAnchor = null, bool IsFuture = false);
+    string? DrillMode = null, string? DrillAnchor = null, bool IsFuture = false, string? SubLabel = null);
 
 internal static class NativeCharts
 {
     public const double MonthStageHeight = 224;
+    public const double MilestoneChartPlotHeight = 136;
     public static readonly string[] Weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 
     private static int ComputeNiceMaxMinutes(int rawMax)
@@ -37,22 +38,34 @@ internal static class NativeCharts
         chart.RowSpacing = 5;
         if (showYAxisGuides)
         {
-            foreach (double fraction in new[] { 1d, 0.5 })
+            foreach (double fraction in new[] { 1d, 0.5, 0d })
             {
                 int minutes = (int)(maximum * fraction);
-                var tick = Line(minutes < 60 ? $"{minutes}m" : $"{minutes / 60}h", 10.5, Muted);
+                string tickLabel = fraction == 0d ? "0h" : minutes < 60 ? $"{minutes}m" : $"{minutes / 60}h";
+                var tick = Line(tickLabel, 10.5, Muted);
                 tick.VerticalAlignment = VerticalAlignment.Bottom;
                 tick.HorizontalAlignment = HorizontalAlignment.Right;
-                tick.Margin = new Thickness(0, 0, 7, plotHeight * fraction - 7);
+                tick.Margin = new Thickness(0, 0, 7, fraction == 0d ? -2 : plotHeight * fraction - 7);
                 Place(chart, tick, 0);
                 var guide = new Border
                 {
-                    Height = 1, Background = GetBrush(null, Stroke), Opacity = 0.65,
-                    VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, plotHeight * fraction)
+                    Height = 1, Background = GetBrush(null, Stroke), Opacity = fraction == 0d ? 1 : 0.65,
+                    VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, plotHeight * fraction),
+                    IsHitTestVisible = false
                 };
                 Grid.SetColumnSpan(guide, count);
                 plot.Children.Add(guide);
             }
+        }
+        else
+        {
+            var baseline = new Border
+            {
+                Height = 1, Background = GetBrush(null, Stroke), Opacity = 0.65,
+                VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false
+            };
+            Grid.SetColumnSpan(baseline, count);
+            plot.Children.Add(baseline);
         }
         bool dense = compactLabels || count > 16;
         bool peakLabelShown = false;
@@ -71,7 +84,7 @@ internal static class NativeCharts
                 bar.Height = Math.Max(4, plotHeight * column.TotalMinutes / maximum);
                 bar.Background = AccentBrushWithOpacity(1);
                 bar.Opacity = column.IsPeak ? 1 : 0.48;
-                bar.CornerRadius = dense ? new CornerRadius(3, 3, 1, 1) : new CornerRadius(6, 6, 3, 3);
+                bar.CornerRadius = dense ? new CornerRadius(3, 3, 1, 1) : new CornerRadius(6, 6, 2, 2);
                 if (!dense || column.IsPeak && !peakLabelShown)
                 {
                     peakLabelShown |= column.IsPeak;
@@ -85,13 +98,29 @@ internal static class NativeCharts
                     cell.Children.Add(label);
                 }
             }
+            else if (column.IsFuture)
+            {
+                bar.Height = 3;
+                bar.Background = GetBrush(null, Muted);
+                bar.Opacity = 0.14;
+                bar.CornerRadius = new CornerRadius(1.5);
+            }
             else
             {
-                bar.Height = column.IsFuture ? 8 : 10;
-                bar.Opacity = column.IsFuture ? 0.36 : 1;
-                bar.BorderThickness = new Thickness(1);
-                bar.BorderBrush = GetBrush(null, Stroke);
-                bar.CornerRadius = new CornerRadius(4);
+                bar.Height = 4;
+                bar.Background = GetBrush(null, Muted);
+                bar.Opacity = 0.28;
+                bar.CornerRadius = new CornerRadius(2);
+                if (!dense)
+                {
+                    var dash = Line("—", 10.5, Muted);
+                    dash.Opacity = 0.6;
+                    dash.HorizontalAlignment = HorizontalAlignment.Center;
+                    dash.VerticalAlignment = VerticalAlignment.Bottom;
+                    dash.Margin = new Thickness(0, 0, 0, 7);
+                    dash.IsHitTestVisible = false;
+                    cell.Children.Add(dash);
+                }
             }
             cell.Children.Add(bar);
             cell.PointerEntered += (_, _) => hover.Opacity = 0.8;
@@ -107,9 +136,18 @@ internal static class NativeCharts
                 };
             }
             Place(plot, cell, index);
-            var axis = Line(column.Label, dense ? 10 : 11);
+            var axis = Line(column.Label, dense ? 10 : 11, column.IsPeak && !dense ? Primary : Secondary, column.IsPeak && !dense);
             axis.TextAlignment = TextAlignment.Center;
-            Place(labels, axis, index);
+            if (!string.IsNullOrWhiteSpace(column.SubLabel))
+            {
+                var sub = Line(column.SubLabel, 9.5, Muted);
+                sub.TextAlignment = TextAlignment.Center;
+                Place(labels, Stack(1, axis, sub), index);
+            }
+            else
+            {
+                Place(labels, axis, index);
+            }
         }
         Place(chart, plot, 1);
         Place(chart, labels, 1, 1);
@@ -130,9 +168,20 @@ internal static class NativeCharts
     public static Grid DailyChart(IReadOnlyList<DayBucketDto> days, bool monthly)
     {
         int peak = days.Where(day => !day.IsFuture).Select(day => day.TotalMinutes).DefaultIfEmpty().Max();
-        var columns = days.Select(day => new NativeBarColumn(monthly ? day.DayOfMonth.ToString() : day.Label,
-            day.TotalMinutes, day.TotalMinutes > 0 && day.TotalMinutes == peak, DayTooltip(day), IsFuture: day.IsFuture)).ToArray();
-        if (!monthly) return BuildBarChart(columns);
+        var columns = days.Select(day => new NativeBarColumn(
+            monthly ? day.DayOfMonth.ToString() : day.Label,
+            day.TotalMinutes,
+            day.TotalMinutes > 0 && day.TotalMinutes == peak,
+            DayTooltip(day),
+            IsFuture: day.IsFuture,
+            SubLabel: !monthly && day.Date.Length >= 10 ? day.Date[5..10].Replace('-', '.') : null)).ToArray();
+        if (!monthly)
+        {
+            var weeklyChart = BuildBarChart(columns, plotHeight: 166, maxBarWidth: 44);
+            weeklyChart.Height = MonthStageHeight;
+            weeklyChart.VerticalAlignment = VerticalAlignment.Stretch;
+            return weeklyChart;
+        }
         var chart = BuildBarChart(columns, 178, compactLabels: true, maxBarWidth: 22);
         chart.Height = MonthStageHeight;
         chart.VerticalAlignment = VerticalAlignment.Stretch;
@@ -144,16 +193,6 @@ internal static class NativeCharts
         string duration = day.IsFuture ? "尚未到来" : day.TotalMinutes > 0 ? FormatInlineDuration(day.TotalMinutes) : "未游玩";
         string header = $"{day.Date.Replace('-', '.')} {Weekdays[day.WeekdayIndex]} · {duration}";
         return string.Join("\n", day.Breakdown.Select(slice => $"《{slice.Title}》 {FormatInlineDuration(slice.Minutes)}").Prepend(header));
-    }
-
-    public static StackPanel BuildHeatLegend()
-    {
-        var legend = Row(4, Line("少", 11));
-        for (int level = 0; level <= 4; level++)
-            legend.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = HeatBrush(level),
-                BorderBrush = GetBrush(null, Stroke), BorderThickness = new Thickness(1) });
-        legend.Children.Add(Line("多", 11));
-        return legend;
     }
 
     private static Border HeatTile(DayBucketDto day, bool annual)
