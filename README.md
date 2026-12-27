@@ -1,18 +1,15 @@
-<div align="center">
-  <img src="docs/images/icon.png" width="84" height="84" alt="PotatoVN 游玩报告" />
-  <h1>PotatoVN 游玩报告</h1>
-  <p>面向 PotatoVN 的纯原生 WinUI 3 游玩统计插件，支持透出宿主 Mica / 亚克力与自定义壁纸背景，提供周报、月报、年报与生涯总览四个视图及 2x PNG 长图导出。纯本地离线运行，无外部网络请求。</p>
-  <p>
-    <a href="https://github.com/Fl4tsnark/PotatoVN-PlayReport/releases"><img src="https://img.shields.io/github/v/release/Fl4tsnark/PotatoVN-PlayReport?style=flat-square&color=436EE8" alt="Release" /></a>
-    <img src="https://img.shields.io/badge/PotatoVN-v1.10%2B-638FFF?style=flat-square" alt="PotatoVN v1.10+" />
-    <img src="https://img.shields.io/badge/.NET-8.0%20WinUI%203-512BD4?style=flat-square" alt=".NET 8 WinUI 3" />
-    <img src="https://img.shields.io/badge/License-MIT-D8A94B?style=flat-square" alt="MIT License" />
-  </p>
-</div>
+# 游玩报告
+
+面向 PotatoVN 的纯原生 WinUI 3 游玩统计插件，支持透出宿主 Mica / 亚克力与自定义壁纸背景，提供周报、月报、年报与生涯总览四个视图及 2x PNG 长图导出。纯本地离线运行，无外部网络请求。
+
+[![Release](https://img.shields.io/github/v/release/Fl4tsnark/PotatoVN-PlayReport?style=flat-square&color=436EE8)](https://github.com/Fl4tsnark/PotatoVN-PlayReport/releases)
+![PotatoVN](https://img.shields.io/badge/PotatoVN-v1.10%2B-638FFF?style=flat-square)
+![.NET](https://img.shields.io/badge/.NET-8.0%20WinUI%203-512BD4?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-D8A94B?style=flat-square)
 
 ## 界面预览
 
-> 示例图使用公开全年龄作品封面与合成数据渲染，不含个人游玩记录。
+> 示例图使用公开全年龄作品封面与合成数据渲染，不含个人游玩记录；作品封面版权归原制作社所有。
 
 | 自然周报（深色主题） | 自然周报（浅色主题） |
 | :---: | :---: |
