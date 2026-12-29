@@ -14,7 +14,7 @@ internal static class NativeWeekView
         var rhythm = BuildRhythmCard(payload, forExport);
         var ranking = NativeHonorHall.BuildHonorHallCard(payload, "本周游玩排行",
             $"本周共 {payload.Games.Count} 部", "01 本周最常玩", "占本周", expanded, onToggleExpand, openGame, forExport, weekly: true);
-        return Stack(14, rhythm, ranking, NativeHonorHall.BuildPeriodPortraitCard(payload, "本周"));
+        return Stack(14, rhythm, ranking, NativeHonorHall.BuildPortraitRow(payload));
     }
 
     private static Border BuildRhythmCard(PeriodViewPayloadDto payload, bool forExport)

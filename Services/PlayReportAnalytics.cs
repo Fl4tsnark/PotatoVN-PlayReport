@@ -189,8 +189,8 @@ public static class PlayReportAnalytics
             Days = core.Days,
             Weekdays = core.Weekdays,
             Appreciation = core.Appreciation,
-            Studios = core.Studios.Take(4).ToList(),
-            Tags = core.Tags.Take(8).ToList()
+            Studios = core.Studios.Take(8).ToList(),
+            Tags = core.Tags.Take(14).ToList()
         };
     }
 
@@ -260,8 +260,8 @@ public static class PlayReportAnalytics
             MonthWeeks = monthWeeks,
             Weekdays = core.Weekdays,
             Appreciation = core.Appreciation,
-            Studios = core.Studios.Take(5).ToList(),
-            Tags = core.Tags.Take(10).ToList()
+            Studios = core.Studios.Take(8).ToList(),
+            Tags = core.Tags.Take(14).ToList()
         };
     }
 

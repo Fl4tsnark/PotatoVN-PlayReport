@@ -29,7 +29,7 @@ internal static class NativeOverviewView
         var habits = FillCard(CardHeader("全历史星期游玩习惯", "统计所有游玩日志在周一至周日的累计投入分布"),
             weekdayChart, 12, RhythmStrip(payload.RhythmComment));
         return Stack(14, Masthead(payload, narrative), Split(Timeline(overview, navigatePeriod, forExport), highlights), ranking,
-            Split(habits, NativeHonorHall.BuildAppreciationCard(payload, true, openGame, forExport)), NativeHonorHall.BuildFullPortraitRow(payload, true));
+            Split(habits, NativeHonorHall.BuildAppreciationCard(payload, true, openGame, forExport)), NativeHonorHall.BuildPortraitRow(payload));
     }
 
     private static Border Timeline(OverviewDetailDto overview, Action<string, string> navigatePeriod, bool forExport)

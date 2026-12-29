@@ -204,29 +204,41 @@ internal static class NativeHonorHall
     private static Panel TagChips(IEnumerable<TagStatDto> tags) => Wrap(tags.Take(10).Select(tag =>
         Pill($"#{tag.Name}  {FormatCompactAxis(tag.Minutes)}")));
 
-    public static Border BuildPeriodPortraitCard(PeriodViewPayloadDto payload, string periodWord)
+    public static Grid BuildPortraitRow(PeriodViewPayloadDto payload)
     {
-        var header = CardHeader($"{periodWord}会社与题材印记", $"按{periodWord}实际投入时长汇总主创会社占比与高频题材偏好",
-            $"会社 {payload.Studios.Count} 家 · 题材 {payload.Tags.Count} 项");
-        var studios = Stack(12, Pair(Line("主创会社投入", 13, Primary, true), Line($"按{periodWord}时长占比")),
-            Studios(payload, 5, $"{periodWord}游玩作品暂未登记制作会社信息"));
-        var tags = Stack(12, Pair(Line("高频题材 Tag 画像", 13, Primary, true), Line("按作品游玩时长加权")),
-            payload.Tags.Count == 0 ? Text($"{periodWord}游玩作品暂未包含题材标签", 12, Muted) : TagChips(payload.Tags));
-        return Card(Stack(15, header, Split(studios, tags, 1, 1, 720)));
-    }
-
-    public static Grid BuildFullPortraitRow(PeriodViewPayloadDto payload, bool isOverview)
-    {
+        bool isOverview = payload.Mode == "overview";
         string prefix = isOverview ? "生涯" : "";
-        var studios = FillCard(CardHeader(prefix + "偏爱制作会社 Top 榜", isOverview ? "按全历史累计游玩时长汇总" : "按本年度实际投入时长汇总"),
-            Studios(payload, 6, isOverview ? "暂无制作会社统计数据" : "本年度暂无制作会社统计数据"), 14);
-        var tagHeader = CardHeader(prefix + "高频题材 Tag 画像", isOverview ? "已自动剔除平台通用标签，按全历史时长加权" : "已自动剔除平台通用标签，按游玩时长加权");
-        var topTags = Stack(12);
-        foreach (var tag in payload.Tags.Take(4))
-            topTags.Children.Add(Proportion($"# {tag.Name} ({tag.GamesCount} 部)", $"{FormatInlineDuration(tag.Minutes)} · 覆盖 {FormatPercent(tag.WeightRatio)}",
-                tag.WeightRatio, topTags.Children.Count));
-        if (payload.Tags.Count == 0) topTags.Children.Add(Text(isOverview ? "作品库暂未包含题材标签" : "本年度作品暂未包含题材标签", 12, Muted));
-        var tags = FillCard(tagHeader, topTags, 12, payload.Tags.Count > 4 ? TagChips(payload.Tags.Skip(4)) : null);
+        string periodWord = payload.Mode switch
+        {
+            "week" => "本周",
+            "month" => "本月",
+            "year" => "本年度",
+            _ => "全历史"
+        };
+        var studios = FillCard(
+            CardHeader(prefix + "偏爱制作会社 Top 榜", isOverview ? "按全历史累计游玩时长汇总" : $"按{periodWord}实际投入时长汇总"),
+            Studios(payload, 5, isOverview ? "暂无制作会社统计数据" : $"{periodWord}暂无制作会社统计数据"),
+            14);
+        var tagHeader = CardHeader(prefix + "高频题材 Tag 画像",
+            isOverview ? "已自动剔除平台通用标签，按全历史时长加权" : $"已自动剔除平台通用标签，按{periodWord}时长加权");
+        bool showTopTagBars = payload.Games.Count >= 3 && payload.Studios.Count >= 2 && payload.Tags.Any(tag => tag.GamesCount >= 2);
+        Border tags;
+        if (payload.Tags.Count == 0)
+        {
+            tags = FillCard(tagHeader, Text(isOverview ? "作品库暂未包含题材标签" : $"{periodWord}游玩作品暂未包含题材标签", 12, Muted), 12);
+        }
+        else if (showTopTagBars)
+        {
+            var topTags = Stack(12);
+            foreach (var tag in payload.Tags.Take(3))
+                topTags.Children.Add(Proportion($"# {tag.Name} ({tag.GamesCount} 部)", $"{FormatInlineDuration(tag.Minutes)} · 覆盖 {FormatPercent(tag.WeightRatio)}",
+                    tag.WeightRatio, topTags.Children.Count));
+            tags = FillCard(tagHeader, topTags, 12, payload.Tags.Count > 3 ? TagChips(payload.Tags.Skip(3)) : null);
+        }
+        else
+        {
+            tags = FillCard(tagHeader, TagChips(payload.Tags), 12);
+        }
         return Split(studios, tags, 1, 1, 760);
     }
 

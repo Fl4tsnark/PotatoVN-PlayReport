@@ -35,6 +35,6 @@ internal static class NativeYearView
             SubCard("全年玩过记录", $"{milestones.CompletedCount} 部玩过", $"共游玩 {milestones.PlayedCount} 部 · 新入库 {milestones.NewAddedCount} 部")));
         var ranking = NativeHonorHall.BuildHonorHallCard(payload, "年度游玩排行",
             $"年度共 {payload.Games.Count} 部", "01 年度桂冠", "占全年", expanded, onToggleExpand, openGame, forExport);
-        return Stack(14, Masthead(payload, narrative), calendar, Split(trend, highlights), ranking, NativeHonorHall.BuildFullPortraitRow(payload, false));
+        return Stack(14, Masthead(payload, narrative), calendar, Split(trend, highlights), ranking, NativeHonorHall.BuildPortraitRow(payload));
     }
 }

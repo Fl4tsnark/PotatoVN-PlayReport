@@ -20,6 +20,7 @@ public sealed class Plugin : IPlugin
     public const string SidebarButtonId = "potatovn-play-report-v1";
     public const string PluginStoreName = "游玩报告 · 周/月/年/总览";
     public const string PluginDisplayName = "游玩报告";
+    public const string SidebarButtonText = "统计";
 
     internal static IPotatoVnApi? HostApi { get; private set; }
     internal static string PluginRootPath { get; private set; } = string.Empty;
@@ -63,10 +64,10 @@ public sealed class Plugin : IPlugin
                 var sidebarButton = new SidebarButtonInfo
                 {
                     Id = SidebarButtonId,
-                    Text = PluginDisplayName,
+                    Text = SidebarButtonText,
                     Placement = SidebarButtonPlacement.Menu,
-                    FluentGlyph = "&#xE787;",
-                    FallbackGlyph = "\uE787"
+                    FluentGlyph = "&#xE9F9;",
+                    FallbackGlyph = "\uE9F9"
                 };
 
                 hostApi.RegisterSidebarButton(sidebarButton, () =>

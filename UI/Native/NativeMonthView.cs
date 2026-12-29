@@ -16,7 +16,7 @@ internal static class NativeMonthView
         var ranking = NativeHonorHall.BuildHonorHallCard(payload, "本月游玩排行",
             $"本月共 {payload.Games.Count} 部", "01 本月最常玩", "占本月", expanded, onToggleExpand, openGame, forExport);
         var rhythm = Split(BuildRhythm(payload, navigatePeriod, forExport), NativeHonorHall.BuildAppreciationCard(payload, false, openGame, forExport));
-        return Stack(14, BuildFootprint(payload, chartStyle, changeStyle, forExport), ranking, rhythm, NativeHonorHall.BuildPeriodPortraitCard(payload, "本月"));
+        return Stack(14, BuildFootprint(payload, chartStyle, changeStyle, forExport), ranking, rhythm, NativeHonorHall.BuildPortraitRow(payload));
     }
 
     private static Border BuildFootprint(PeriodViewPayloadDto payload, string chartStyle, Action<string> changeStyle, bool forExport)
