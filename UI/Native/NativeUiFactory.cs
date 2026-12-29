@@ -226,8 +226,7 @@ internal static class NativeUiFactory
     {
         var overview = payload.Overview;
         string period = overview is null ? "年度" : "生涯";
-        string edition = overview is null ? "POTATOVN YEAR IN REVIEW" : "POTATOVN LIFETIME ARCHIVE";
-        var heading = Wrap([Text(overview?.SpanWatermark ?? payload.Anchor, 34, Primary, FontWeights.Bold), Pill(edition, true)]);
+        var heading = Text(overview?.SpanWatermark ?? payload.Anchor, 34, Primary, FontWeights.Bold);
         var intro = Stack(9, heading, Text(narrative), Text(payload.RhythmComment, 12, Secondary));
         intro.VerticalAlignment = VerticalAlignment.Center;
         var span = overview is null ? SubCard("活跃月份跨度", $"{payload.Months.Count(month => month.Minutes > 0)} / 12 个月")
